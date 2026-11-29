@@ -71,35 +71,7 @@ const store={get(k,d){try{const v=localStorage.getItem('gc-'+k);return v?JSON.pa
 let cur=store.get('miss','slice');
 const where={range:'range',home:'home',short:'short game area'};
 
-function pic(x){
-  let s='';
-  if(x.m==='flight'){
-    s=`<rect width="400" height="300" fill="var(--rough)"/><path d="M140 300 Q130 150 165 0 L235 0 Q270 150 260 300Z" fill="var(--fair)"/>
-    <ellipse cx="200" cy="38" rx="48" ry="22" fill="var(--green)"/><path d="M200 38 V8" stroke="#fff" stroke-width="2"/><path d="M200 8 l18 6 -18 6Z" fill="var(--flag)"/>
-    <path d="M200 285 L200 40" stroke="#fff" stroke-width="2" stroke-dasharray="6 7" opacity=".7"/>
-    <path id="flight" d="${x.p}" fill="none" stroke="var(--flag)" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="200" cy="285" r="6" fill="var(--ball)" stroke="#333"/>`;
-  }else if(x.m==='contact'){
-    const lp=x.lp,dep=x.dep;
-    s=`<rect width="400" height="300" fill="light-dark(#dbeefa,#0d2a38)"/><rect y="220" width="400" height="80" fill="var(--rough)"/><rect y="220" width="400" height="8" fill="var(--fair)"/>
-    ${dep>222?`<ellipse cx="${lp}" cy="224" rx="34" ry="${(dep-220)/1.4}" fill="light-dark(#7a5b3a,#4a3622)"/>`:''}
-    <path d="M40 40 Q${lp} ${dep*2-60} 360 40" fill="none" stroke="var(--deep)" stroke-width="3" stroke-dasharray="8 6"/>
-    <circle cx="${lp}" cy="${dep}" r="7" fill="var(--flag)"/>
-    <circle cx="200" cy="212" r="9" fill="var(--ball)" stroke="#333"/>
-    <text x="${lp}" y="${dep>226?270:180}" text-anchor="middle" font-size="15" font-family="Barlow" fill="var(--ink)">low point</text>
-    <text x="200" y="290" text-anchor="middle" font-size="13" font-family="Barlow" fill="var(--ink)" opacity=".8">target →</text>`;
-  }else{
-    const k=x.k;const end={chip:[170,190],skull:[300,60],lag:[205,150],short:[214,96]}[k];
-    const start={chip:[60,270],skull:[60,270],lag:[200,280],short:[195,130]}[k];
-    s=`<rect width="400" height="300" fill="var(--rough)"/><ellipse cx="210" cy="140" rx="190" ry="125" fill="var(--green)"/>
-    <ellipse cx="330" cy="250" rx="60" ry="22" fill="var(--sand)"/>
-    <circle cx="205" cy="90" r="20" fill="none" stroke="#fff" stroke-dasharray="4 4" opacity=".8"/>
-    <circle cx="205" cy="90" r="7" fill="#1a1a1a"/><path d="M205 90 V40" stroke="#fff" stroke-width="2"/><path d="M205 40 l18 6 -18 6Z" fill="var(--flag)"/>
-    <path id="flight" d="M${start} Q${(start[0]+end[0])/2+(k==='short'?18:0)} ${(start[1]+end[1])/2} ${end}" fill="none" stroke="var(--flag)" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="${end[0]}" cy="${end[1]}" r="6" fill="var(--ball)" stroke="#333"/>`;
-  }
-  $('#pic').innerHTML=s;$('#pictag').textContent=x.tag;
-}
+function pic(x){document.dispatchEvent(new CustomEvent('miss',{detail:x}))}
 function rx(x){
   $('#rx').innerHTML=`<h2>${esc(x.n)}</h2><div class="lab">Most likely causes</div><ul>${x.c.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
   <div class="fix"><b>Your one fix: ${esc(x.fix)}</b>${esc(x.cue)}</div>
@@ -149,9 +121,10 @@ function round(){
    {n:'Penalties',k:'slice',s:v('#r-pen')-bm[4],d:`${v('#r-pen')} penalty strokes, typical ${bm[4].toFixed(0)}`}].sort((a,b)=>b.s-a.s);
   const mx=Math.max(1,...items.map(i=>Math.abs(i.s)));const top=items[0];
   $('#r-title').textContent=top.s>0.4?`${top.n} cost you the most this round`:'Your round was on par with your handicap';
-  $('#r-out').innerHTML=items.map(i=>`<div class="bar"><span>${i.n}</span><span class="tr"><span class="fl" style="display:block;width:${Math.abs(i.s)/mx*100}%;background:${i.s>0?'var(--flag)':'var(--deep)'}"></span></span><span class="v">${i.s>0?'−':'+'}${Math.abs(i.s).toFixed(1)}</span></div><div class="note" style="margin:-6px 0 8px">${esc(i.d)}</div>`).join('')+
+  $('#r-out').innerHTML=items.map(i=>`<div class="bar"><span>${i.n}</span><span class="tr"><span class="fl" style="display:block;width:${Math.abs(i.s)/mx*100}%;background:${i.s>0?'var(--flag)':'var(--deep)'}"></span></span><span class="v">${Math.abs(i.s)<.05?'':i.s>0?'−':'+'}${Math.abs(i.s).toFixed(1)}</span></div><div class="note" style="margin:-6px 0 8px">${esc(i.d)}</div>`).join('')+
   `<p class="note">Red bars are shots lost against the typical golfer at ${h} handicap; green bars are shots gained.</p>`+
   (top.s>0.4?`<div class="fix"><b>Next practice: ${top.n.toLowerCase()}</b>${top.n==='Putting'?'Spend half your next session on lag putting and 3-footers.':top.n==='Penalties'?'Pick safer targets off the tee and work on your curve so the misses stay in play.':top.n==='Approach'?'Clean contact first: strike drills before distance.':'Tighten your tee-shot dispersion with a fix for your stock miss.'}</div><div class="row"><button class="btn" id="r-go">Open the matching drills</button></div>`:'');
+  document.dispatchEvent(new CustomEvent('round',{detail:{title:$('#r-title').textContent,items:items.map(i=>({n:i.n,s:i.s}))}}));
   const g=$('#r-go');if(g)g.onclick=()=>{show(top.k);tab('fix')};
   store.set('round',['#r-hcp','#r-score','#r-fir','#r-firn','#r-gir','#r-putts','#r-pen'].map(id=>$(id).value));
 }
@@ -167,7 +140,7 @@ $('#l-list').addEventListener('click',e=>{const b=e.target.closest('.x');if(b){l
 $('#l-date').value=new Date().toISOString().slice(0,10);
 $('#l-add').onclick=()=>{log.unshift({d:$('#l-date').value,f:$('#l-focus').value,r:+$('#l-rate').value,n:$('#l-notes').value.trim()});log=log.slice(0,50);store.set('log',log);$('#l-notes').value='';$('#l-msg').textContent='Saved.';drawLog();setTimeout(()=>$('#l-msg').textContent='',2000)};
 
-window.GC={M,show,tab,store,esc,addLog:(f,n)=>{log.unshift({d:new Date().toISOString().slice(0,10),f,r:2,n});store.set('log',log);drawLog()}};
+window.GC={M,show,tab,store,esc,round,addLog:(f,n)=>{log.unshift({d:new Date().toISOString().slice(0,10),f,r:2,n});store.set('log',log);drawLog()}};
 show(cur);$('#p-focus').value=cur;buildPlan();round();drawLog();
 const h=location.hash.slice(1);if(['fix','swing','plan','round','log'].includes(h))tab(h);
 addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['fix','swing','plan','round','log'].includes(t))tab(t)});

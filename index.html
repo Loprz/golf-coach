@@ -10,25 +10,30 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header>
-  <h1>Your pocket golf coach</h1>
-  <p>Pick your miss or film your swing, get one fix and the drills for it, build a practice session, and see where your rounds are leaking shots.</p>
-  <div class="tabs" role="tablist">
-    <button role="tab" data-t="fix" aria-selected="true">Fix my miss</button>
-    <button role="tab" data-t="swing" aria-selected="false">Swing check</button>
-    <button role="tab" data-t="plan" aria-selected="false">Practice plan</button>
-    <button role="tab" data-t="round" aria-selected="false">Round review</button>
-    <button role="tab" data-t="log" aria-selected="false">Session log</button>
-  </div>
+<canvas id="world" aria-label="3D driving range. Use the buttons to move between stations."></canvas>
+<header class="hud">
+  <div class="brand"><h1>Golf Coach</h1><span>Tap a station or a sign on the range</span></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-t="fix" aria-selected="true">The range</button>
+    <button role="tab" data-t="swing" aria-selected="false">Hitting bay</button>
+    <button role="tab" data-t="plan" aria-selected="false">Practice green</button>
+    <button role="tab" data-t="round" aria-selected="false">Scoreboard</button>
+    <button role="tab" data-t="log" aria-selected="false">Clubhouse</button>
+  </nav>
 </header>
-<main>
+<div id="replaybar" hidden>
+  <div class="rb-row"><button class="btn" id="rb-play">Pause</button><select id="rb-speed" aria-label="Replay speed"><option value="0.25">¼ speed</option><option value="0.5" selected>½ speed</option><option value="1">Real time</option></select><input type="range" id="rb-scrub" min="0" max="1000" value="0" aria-label="Scrub swing"></div>
+  <div class="rb-row" id="rb-marks"></div>
+  <div class="legend"><span class="k g"></span>You <span class="k w"></span>Address ghost <span class="k p"></span>Swing plane · hand path: <span class="k w"></span>back <span class="k r"></span>down <span class="k y"></span>through. Drag to orbit.</div>
+</div>
+<main id="panel">
+<button class="grab" id="grab" aria-label="Collapse or expand the panel"><span></span></button>
 <section id="fix">
   <div class="grid">
     <div>
       <div class="lab">Full swing</div><div class="chips" id="c-full"></div>
       <div class="lab">Contact</div><div class="chips" id="c-contact"></div>
       <div class="lab">Short game and putting</div><div class="chips" id="c-short"></div>
-      <div class="fig"><svg id="pic" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-label="Diagram of the miss"></svg><span class="tag" id="pictag"></span></div>
     </div>
     <div class="card" id="rx"></div>
   </div>
@@ -117,7 +122,10 @@
   </div>
 </section>
 </main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script src="app.js" defer></script>
 <script type="module" src="swing.js"></script>
+<script type="module" src="world.js"></script>
+<script>document.getElementById('grab').onclick=()=>document.getElementById('panel').classList.toggle('min')</script>
 </body>
 </html>

@@ -67,12 +67,12 @@ function loop(){
   const next=()=>video.requestVideoFrameCallback?video.requestVideoFrameCallback(loop):requestAnimationFrame(loop);
   const W=video.videoWidth,H=video.videoHeight;if(!W){next();return}
   let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
-  const r=landmarker.detectForVideo(video,ts);const lm=r.landmarks&&r.landmarks[0];
+  const r=landmarker.detectForVideo(video,ts);const lm=r.landmarks&&r.landmarks[0],wl=r.worldLandmarks&&r.worldLandmarks[0];
   if(ov.width!==W){ov.width=W;ov.height=H}
   octx.clearRect(0,0,W,H);
   if(lm){
     skeleton(octx,lm,W,H,visible(lm)?'#7CFC9A':'#ffcc33');
-    pushFrame({t:ts,lm,img:snap(video,W,H)});
+    pushFrame({t:ts,lm,wl,img:snap(video,W,H)});
     detect(lm,ts,W/H);
   }else if(state!=='cool')status('Step into frame: whole body and club visible.');
   next();
@@ -104,8 +104,8 @@ $('#s-file').addEventListener('change',async e=>{
   for(let t=0;t<dur;t+=step){
     await new Promise(r=>{v.onseeked=r;v.currentTime=t});
     let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
-    const r=landmarker.detectForVideo(v,ts),lm=r.landmarks&&r.landmarks[0];
-    if(lm)frames.push({t:t*1000,lm,img:snap(v,W,H)});
+    const r=landmarker.detectForVideo(v,ts),lm=r.landmarks&&r.landmarks[0],wl=r.worldLandmarks&&r.worldLandmarks[0];
+    if(lm)frames.push({t:t*1000,lm,wl,img:snap(v,W,H)});
     status(`Reading clip… ${Math.round(t/dur*100)}%`);
   }
   e.target.value='';
@@ -124,6 +124,7 @@ function finish(frames,k,src){
   drawKeys(frames,res,k,o);report(res,o);
   if($('#s-voice').checked)speak(res);
   $('#s-results').hidden=false;
+  document.dispatchEvent(new CustomEvent('swing3d',{detail:{frames,ph:res.ph,hand:o.hand}}));
 }
 function drawKeys(frames,res,k,o){
   const S=side(o.hand),ph=res.ph,A=frames[ph.address].lm,path=frames.slice(ph.address,ph.finish+1).map(f=>points(f.lm).hands);
