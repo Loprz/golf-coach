@@ -124,7 +124,7 @@ body{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){#panel{transition:none}}
 
-#course{pointer-events:auto;width:auto;min-height:36px;padding:4px 10px;font-size:14px;border-radius:999px;background:rgba(16,48,31,.72);color:#fff;border:1px solid rgba(255,255,255,.25);margin-left:auto}
+#course,#imagery{pointer-events:auto;width:auto;min-height:36px;padding:4px 10px;font-size:14px;border-radius:999px;background:rgba(16,48,31,.72);color:#fff;border:1px solid rgba(255,255,255,.25);margin-left:auto}
 #course option{color:#111}
 .brand{flex-wrap:wrap}
 @media(min-width:861px){.brand{max-width:calc(100vw - min(500px,44vw) - 60px)}}
@@ -144,3 +144,5 @@ body{overflow:hidden}
 .tt summary{font:700 20px "Barlow Condensed",sans-serif;cursor:pointer;min-height:36px}
 .tt .form{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 #tt-out .fix{margin-top:12px}
+
+#imagery{margin-left:8px}#imagery[hidden]{display:none}#imagery option{color:#111}

@@ -34,13 +34,13 @@ function stripeTex(a,b,n=8){const c=document.createElement('canvas');c.width=c.h
 const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.85,...o});
 function add(geo,mat,pos,opts={}){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(opts.rot)m.rotation.set(...opts.rot);m.castShadow=opts.cast!==false;m.receiveShadow=true;(opts.parent||scene).add(m);return m}
 const greenMat=M('#9fd27f');
-const rig=new THREE.Group();scene.add(rig);let bx=0;
+const rig=new THREE.Group();scene.add(rig);let bx=0,bz=0;
 const ball=add(new THREE.SphereGeometry(.0214*2.2,20,14),M('#ffffff',{roughness:.4}),[0,.07,0],{parent:rig});
 add(new THREE.BoxGeometry(2.5,.05,1.9),M('#2f6e3c'),[0,.025,.4],{parent:rig,cast:false});
 
 // ---------- sites ----------
 // Everything that depends on the place lives in `site` and is rebuilt when the course changes.
-let site=null,hAt=()=>0;const siteGroup=new THREE.Group();scene.add(siteGroup);
+let site=null,hAt=()=>0,imageryPref='esri';try{imageryPref=localStorage.getItem('gc-imagery')||'esri'}catch(e){}const siteGroup=new THREE.Group();scene.add(siteGroup);
 let labels=[];
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 function flag(g,x,z,h=2.6){const y=hAt(x,z);add(new THREE.CylinderGeometry(.03,.03,h,8),M('#f4f4f4'),[x,y+h/2,z],{parent:g});
@@ -105,27 +105,48 @@ function buildGeneric(){
   const TG=[[-10,-46,5,'50'],[9,-91,7,'100'],[0,-137,9,'150']];
   for(const [x,z,r,t] of TG){add(new THREE.CircleGeometry(r,40),greenMat,[x,.03,z],{rot:[-Math.PI/2,0,0],cast:false,parent:g});
     add(new THREE.RingGeometry(r*.55,r*.6,40),M('#f6f2e4'),[x,.04,z],{rot:[-Math.PI/2,0,0],cast:false,parent:g});flag(g,x,z,3.2);label(t+' yd',V(x,4.4,z),null,1.6)}
-  const S={G:V(26,0,6),SB:V(-20,0,-2),CH:V(-32,0,22),name:'Practice range',bayFrom:-5,bayN:11};
+  const S={G:V(26,0,6),SB:V(-20,0,-2),CH:V(-32,0,22),name:'Practice range',bays:{x0:-16.5,pitch:3,n:11,z:0}};
   puttingGreen(g,S.G);scoreboard(g,S.SB);clubhouse(g,S.CH);
   let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,list=[];
   for(let i=0;i<170;i++){let x,z;if(i<120){x=(i%2?1:-1)*(42+rnd()*40);z=30-rnd()*250}else{x=-90+rnd()*180;z=-225-rnd()*40}list.push([x,z,.8+rnd()*.7])}
   trees(g,list,false);
   return S}
 
+function utm2ll(E,N,zone=11){const a=6378137,f=1/298.257223563,e2=f*(2-f),k0=.9996,ep2=e2/(1-e2),x=E-500000,M=N/k0,
+  mu=M/(a*(1-e2/4-3*e2*e2/64-5*e2**3/256)),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2)),
+  p=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu),
+  C=ep2*Math.cos(p)**2,T=Math.tan(p)**2,Nn=a/Math.sqrt(1-e2*Math.sin(p)**2),Rr=a*(1-e2)/(1-e2*Math.sin(p)**2)**1.5,D=x/(Nn*k0),
+  lat=p-(Nn*Math.tan(p)/Rr)*(D*D/2-(5+3*T+10*C-4*C*C-9*ep2)*D**4/24),lon=(D-(1+2*T+C)*D**3/6)/Math.cos(p)+((zone-1)*6-180+3)*Math.PI/180;
+  return [lat*180/Math.PI,lon*180/Math.PI]}
+const mercPx=(lat,lon,z)=>{const n=256*2**z;return [(lon+180)/360*n,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n]};
+async function esriTexture(meta){
+  const im=meta.imagery_esri,z=im.zoom,[X0,Y0,X1,Y1]=meta.extent;
+  const cs=[[X0,Y0],[X0,Y1],[X1,Y0],[X1,Y1]].map(([E,N])=>mercPx(...utm2ll(E,N),z));
+  const tx0=Math.floor(Math.min(...cs.map(c=>c[0]))/256),tx1=Math.floor(Math.max(...cs.map(c=>c[0]))/256),
+        ty0=Math.floor(Math.min(...cs.map(c=>c[1]))/256),ty1=Math.floor(Math.max(...cs.map(c=>c[1]))/256);
+  const W=(tx1-tx0+1)*256,H=(ty1-ty0+1)*256,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+  const load=(x,y)=>new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{g.drawImage(i,(x-tx0)*256,(y-ty0)*256);res()};i.onerror=rej;
+    i.src=im.tile_url.replace('{release}',im.wayback_release).replace('{z}',z).replace('{y}',y).replace('{x}',x)});
+  const jobs=[];for(let x=tx0;x<=tx1;x++)for(let y=ty0;y<=ty1;y++)jobs.push(load(x,y));
+  await Promise.race([Promise.all(jobs),new Promise((_,rej)=>setTimeout(()=>rej(new Error('Esri tiles timed out')),15000))]);
+  const tex=new THREE.CanvasTexture(cv);
+  return {tex,uv:(E,N)=>{const [px,py]=mercPx(...utm2ll(E,N),z);return [(px-tx0*256)/W,1-(py-ty0*256)/H]}}}
 async function buildValleyOaks(){
   const base='sites/valley-oaks/';
-  const [meta,hb,tex]=await Promise.all([fetch(base+'site.json').then(r=>r.json()),fetch(base+'height.bin').then(r=>r.arrayBuffer()),
-    new THREE.TextureLoader().loadAsync(base+'naip.jpg')]);
+  const [meta,hb]=await Promise.all([fetch(base+'site.json').then(r=>r.json()),fetch(base+'height.bin').then(r=>r.arrayBuffer())]);
+  let tex,uvf=null,imagery='naip';
+  if(imageryPref!=='naip'&&meta.imagery_esri){try{const r=await esriTexture(meta);tex=r.tex;uvf=r.uv;imagery='esri'}catch(e){console.warn(e)}}
+  if(!tex)tex=await new THREE.TextureLoader().loadAsync(base+'naip.jpg');
   const gw=meta.grid.w,gh=meta.grid.h,cell=meta.grid.cell_m,hs=new Uint16Array(hb),[X0,Y0,X1,Y1]=meta.extent,[E0,N0]=meta.origin_utm;
   const Hh=(c,r)=>hs[Math.min(gh-1,Math.max(0,r))*gw+Math.min(gw-1,Math.max(0,c))]/1000-20;
   hAt=(x,z)=>{const E=E0-z,N=N0-x,c=(E-X0)/cell-.5,r=(Y1-N)/cell-.5;if(c<0||r<0||c>gw-1||r>gh-1)return -.3;
     const c0=Math.floor(c),r0=Math.floor(r),fc=c-c0,fr=r-r0;
     return (Hh(c0,r0)*(1-fc)+Hh(c0+1,r0)*fc)*(1-fr)+(Hh(c0,r0+1)*(1-fc)+Hh(c0+1,r0+1)*fc)*fr};
   // flatten the tee strip so the mats sit level
-  const flat=(x,z,y)=>(Math.abs(x)<42&&z>-3&&z<5)?0:y;
+  const flat=(x,z,y)=>(x>-44&&x<45&&z>-8&&z<2.5)?0:y;
   const pos=new Float32Array(gw*gh*3),uv=new Float32Array(gw*gh*2),idx=[];
   for(let r=0;r<gh;r++)for(let c=0;c<gw;c++){const i=r*gw+c,E=X0+(c+.5)*cell,N=Y1-(r+.5)*cell,x=N0-N,z=E0-E;
-    pos.set([x,flat(x,z,Hh(c,r)),z],i*3);uv.set([(E-X0)/(X1-X0),(N-Y0)/(Y1-Y0)],i*2);
+    pos.set([x,flat(x,z,Hh(c,r)),z],i*3);uv.set(uvf?uvf(E,N):[(E-X0)/(X1-X0),(N-Y0)/(Y1-Y0)],i*2);
     if(c<gw-1&&r<gh-1)idx.push(i,i+1,i+gw,i+1,i+gw+1,i+gw)}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   geo.setIndex(idx);geo.computeVertexNormals();
@@ -136,13 +157,20 @@ async function buildValleyOaks(){
   {const xa=N0-Y1+4,xb=N0-Y0-4,za=E0-X1+4,zb=E0-X0-4,sh=new THREE.Shape([[-700,-700],[700,-700],[700,700],[-700,700]].map(p=>new THREE.Vector2(...p)));
    sh.holes.push(new THREE.Path([new THREE.Vector2(xa,-za),new THREE.Vector2(xa,-zb),new THREE.Vector2(xb,-zb),new THREE.Vector2(xb,-za)]));
    add(new THREE.ShapeGeometry(sh),M('#8a8f58'),[0,-.4,0],{rot:[-Math.PI/2,0,0],cast:false,parent:g})}
-  const ml=meta.mat_line;bays(g,Math.round(ml.x_from/3),Math.round(ml.x_to/3));const bayFrom=Math.round(ml.x_from/3),bayN=Math.round(ml.x_to/3)-bayFrom+1;
+  const B=meta.bays,pitch=(B.x1-B.x0)/B.n;
+  for(let i=0;i<B.n;i++){const x=B.x0+(i+.5)*pitch;add(new THREE.BoxGeometry(pitch-.6,.04,1.8),M('#3a5a40'),[x,.02,B.mat_z],{parent:g,cast:false});
+    add(new THREE.BoxGeometry(.06,1.1,1.6),M('#d9d2c2'),[x+pitch/2,.55,B.mat_z+.6],{parent:g})}
+  const rz=(B.roof_z[0]+B.roof_z[1])/2,rd=B.roof_z[1]-B.roof_z[0],rl=B.x1-B.x0;
+  add(new THREE.BoxGeometry(rl,.2,rd),M('#f2f0ea'),[(B.x0+B.x1)/2,3.9,rz],{parent:g});
+  for(let i=0;i<=B.n;i+=2)for(const zz of [B.roof_z[0]+.3,B.roof_z[1]-.3])add(new THREE.CylinderGeometry(.1,.1,3.9,8),M('#3b3b3b'),[B.x0+i*pitch,1.95,zz],{parent:g});
+  {const P=meta.patio;add(new THREE.BoxGeometry(P.x[1]-P.x[0],.2,(P.z[1]-P.z[0])*.6),M('#f2f0ea'),[(P.x[0]+P.x[1])/2,3.6,(P.z[0]+P.z[1])/2],{parent:g})}
+  const bayCfg={x0:B.x0,pitch,n:B.n,z:B.mat_z};
   for(const [x,z,t] of meta.targets){flag(g,x,z,3.2);label(t+' yd',V(x,hAt(x,z)+4.4,z),null,1.6)}
-  const S={G:V(46,0,14),SB:V(-48,0,4),CH:V(...[meta.clubhouse[0],0,meta.clubhouse[1]]),name:meta.name,meta,bayFrom,bayN};
+  const S={G:V(46,0,14),SB:V(-30,0,16),CH:V(...[meta.clubhouse[0],0,meta.clubhouse[1]]),name:meta.name,meta,bays:bayCfg,imagery};
   for(const k of ['G','SB','CH'])S[k].y=hAt(S[k].x,S[k].z);
   puttingGreen(g,S.G,7);scoreboard(g,S.SB);clubhouse(g,S.CH,.9);
   const clear=[S.SB,S.G,S.CH].map(P=>[P.x,P.z]);
-  trees(g,meta.trees.filter(t=>t[2]>=1.2&&!(Math.abs(t[0])<42&&t[1]>-4&&t[1]<6)&&clear.every(([x,z])=>Math.hypot(t[0]-x,t[1]-z)>12)&&!(t[0]>-50&&t[0]<10&&t[1]>2&&t[1]<16)),true);
+  trees(g,meta.trees.filter(t=>t[2]>=1.2&&!(t[0]>-70&&t[0]<46&&t[1]>-18&&t[1]<20)&&clear.every(([x,z])=>Math.hypot(t[0]-x,t[1]-z)>12)&&!(t[0]>-50&&t[0]<10&&t[1]>2&&t[1]<16)),true);
   return S}
 
 async function setSite(name){
@@ -150,16 +178,19 @@ async function setSite(name){
   try{site=name==='valley-oaks'?await buildValleyOaks():buildGeneric()}
   catch(e){console.error(e);site=buildGeneric();name='generic'}
   site.key=name;ST=stations(site);
-  const sel=$('#s-bay');let n=Math.ceil(site.bayN/2);try{n=+localStorage.getItem('gc-bay-'+name)||n}catch(e){}
-  n=Math.min(site.bayN,Math.max(1,n));
-  if(sel){sel.innerHTML=Array.from({length:site.bayN},(_,i)=>`<option value="${i+1}">Bay ${i+1}</option>`).join('');sel.value=n}
-  bx=(site.bayFrom+n-1)*3;rig.position.x=bx;
-  labels=[label('Hitting bay',V(bx,4.6,1),'swing'),label('The range',V(0,5,-30),'fix'),
+  const sel=$('#s-bay'),Bc=site.bays;let n=Math.ceil(Bc.n/2);try{n=+localStorage.getItem('gc-bay-'+name)||n}catch(e){}
+  n=Math.min(Bc.n,Math.max(1,n));
+  if(sel){sel.innerHTML=Array.from({length:Bc.n},(_,i)=>`<option value="${i+1}">Bay ${i+1}</option>`).join('');sel.value=n}
+  bx=Bc.x0+(n-.5)*Bc.pitch;bz=Bc.z;rig.position.set(bx,0,bz);
+  labels=[label('Hitting bay',V(bx,5.2,bz+1),'swing'),label('The range',V(0,5,-30),'fix'),
     label('Practice green',V(site.G.x,site.G.y+3.4,site.G.z),'plan'),label('Scoreboard',V(site.SB.x,site.SB.y+7.4,site.SB.z),'round'),
     label('Clubhouse',V(site.CH.x,site.CH.y+9.2,site.CH.z),'log')];
   
   ideal.position.y=0;drawBoard(boardData);
-  const cr=$('#credit');if(cr){cr.hidden=name!=='valley-oaks';}
+  const cr=$('#credit');if(cr){cr.hidden=name!=='valley-oaks';
+    cr.textContent=site.imagery==='esri'?'Valley Oaks imagery: Esri World Imagery Wayback (Maxar WorldView-2, 3 Nov 2025). Source: Esri, Maxar, Earthstar Geographics. Elevation: USGS 3DEP. Target flags approximate.'
+      :'Valley Oaks imagery: USDA NAIP (June 2022, before the 2025 remodel). Elevation: USGS 3DEP. Both public domain. Target flags approximate.'}
+  const isel=$('#imagery');if(isel){isel.hidden=name!=='valley-oaks';isel.value=site.imagery||'naip'}
   goTo(cur,true);dirty=true}
 
 // ---------- stations and camera flights ----------
@@ -169,7 +200,7 @@ function goTo(name,instant){cur=name;const s=ST[name];if(!s)return;
   const range=name==='fix'||name==='green'||name==='real';ideal.visible=name==='fix';if(trail)trail.visible=range;
   const hide=name==='green'?['fix','plan']:name==='setup'||name==='real'?['swing','fix']:[name];labels.forEach(l=>{l.visible=!hide.includes(l.userData.tab)});
   const to={p:new THREE.Vector3(...s.p),t:new THREE.Vector3(...s.t)};
-  if(['fix','swing','setup'].includes(name)){to.p.x+=bx;to.t.x+=bx}
+  if(['fix','swing','setup'].includes(name)){to.p.x+=bx;to.t.x+=bx;to.p.z+=bz;to.t.z+=bz}
   if(innerWidth<600&&!['fix','focus','setup','real'].includes(name))to.p.sub(to.t).multiplyScalar(1.5).add(to.t);
   if(instant){camera.position.copy(to.p);controls.target.copy(to.t);controls.update();dirty=true;return}
   fly={from:{p:camera.position.clone(),t:controls.target.clone()},to,t0:performance.now(),dur:1500};controls.enabled=false;}
@@ -200,9 +231,9 @@ function pathFor(x){const pts=[];
     const n=pts.length;for(let i=1;i<=30;i++){const t=1-Math.pow(1-i/30,2);const p=Lp.clone().lerp(E,t);if(x.k==='short')p.x+=Math.sin(t*Math.PI)*.12;pts.push(p.setY(y0))}
     return {pts,split:n,dur:x.k==='lag'?2600:1800}}
   const [dir,curve,dist,peak,roll]=FLIGHT[x.id]||[0,0,150,26,8],a=dir*Math.PI/180;
-  for(let i=0;i<=60;i++){const t=i/60,px=Math.tan(a)*dist*t+curve*t*t,pz=-dist*t;pts.push(V(px,4*peak*t*(1-t)+.07+hAt(px+bx,pz)*t*t,pz))}
+  for(let i=0;i<=60;i++){const t=i/60,px=Math.tan(a)*dist*t+curve*t*t,pz=-dist*t;pts.push(V(px,4*peak*t*(1-t)+.07+hAt(px+bx,pz+bz)*t*t,pz))}
   const e=pts[60],d=e.clone().sub(pts[58]).setY(0).normalize();
-  for(let i=1;i<=12;i++){const t=1-Math.pow(1-i/12,2);const p=e.clone().addScaledVector(d,roll*t);pts.push(p.setY(hAt(p.x+bx,p.z)+.07))}
+  for(let i=1;i<=12;i++){const t=1-Math.pow(1-i/12,2);const p=e.clone().addScaledVector(d,roll*t);pts.push(p.setY(hAt(p.x+bx,p.z+bz)+.07))}
   return {pts,split:61,dur:2600}}
 // a measured shot (Toptracer numbers): yards/feet in, metres out; +x is right of the target line
 let realTag=null;
@@ -210,9 +241,9 @@ function realPath(d){const yd=.9144,ft=.3048,C=(d.carry||0)*yd,T=Math.max(C,(d.t
   off=(d.offline||0)*yd,cv=(d.curve||0)*yd,st=off-cv,pts=[];
   for(let i=0;i<=60;i++){const t=i/60,u=Math.pow(t,1.3);pts.push(V(st*t+cv*t*t,4*u*(1-u)+.07,-C*t))}
   // rescale height so the peak matches the measured apex
-  let mx=0;pts.forEach(p=>mx=Math.max(mx,p.y));pts.forEach((p,i)=>{p.y=(p.y-.07)*(Hh/(mx-.07||1))+.07+hAt(p.x+bx,p.z)*(i/60)**2});
+  let mx=0;pts.forEach(p=>mx=Math.max(mx,p.y));pts.forEach((p,i)=>{p.y=(p.y-.07)*(Hh/(mx-.07||1))+.07+hAt(p.x+bx,p.z+bz)*(i/60)**2});
   const e=pts[60],dir=e.clone().sub(pts[57]).setY(0).normalize(),roll=T-C;
-  for(let i=1;i<=12;i++){const t=1-Math.pow(1-i/12,2),p=e.clone().addScaledVector(dir,roll*t);pts.push(p.setY(hAt(p.x+bx,p.z)+.07))}
+  for(let i=1;i<=12;i++){const t=1-Math.pow(1-i/12,2),p=e.clone().addScaledVector(dir,roll*t);pts.push(p.setY(hAt(p.x+bx,p.z+bz)+.07))}
   return {pts,split:61,dur:3000}}
 function playReal(d){
   if(!site)return;if(trail){trail.removeFromParent();trail.geometry.dispose()}
@@ -224,7 +255,7 @@ function playReal(d){
   shot={pts,split,dur,t0:performance.now()+500,green:false,perSeg:36};
   if(innerWidth<=860){$('#panel').classList.add('min');setTimeout(layout,420)}
   if(focused)clearFocus();rep.group.visible=false;$('#replaybar').hidden=true;
-  ST.real={p:[bx+(d.offline>0?-14:14),24,-4],t:[bx+land.x*.55,0,land.z*.62]};goTo('real');
+  ST.real={p:[bx+(d.offline>0?-14:14),24,bz-4],t:[bx+land.x*.55,0,bz+land.z*.62]};goTo('real');
   setTimeout(()=>{rep.group.visible=true},dur+2500);
 }
 document.addEventListener('realshot',e=>playReal(e.detail));
@@ -240,7 +271,7 @@ function stepShot(now){const s=shot,k=Math.min(1,Math.max(0,(now-s.t0)/s.dur));
   // spend 75% of the time in the air, 25% rolling
   const f=k<.75?(k/.75)*(s.split-1):(s.split-1)+((k-.75)/.25)*(s.pts.length-s.split);
   const i=Math.min(s.pts.length-1,Math.floor(f)),fr=f-i,a=s.pts[i],b=s.pts[Math.min(i+1,s.pts.length-1)];
-  ball.position.lerpVectors(a,b,fr);if(s.green)ball.position.x-=bx;trail.geometry.setDrawRange(0,s.perSeg?(i+1)*s.perSeg:i+2);
+  ball.position.lerpVectors(a,b,fr);if(s.green){ball.position.x-=bx;ball.position.z-=bz}trail.geometry.setDrawRange(0,s.perSeg?(i+1)*s.perSeg:i+2);
   if(k>=1){shot=null;setTimeout(()=>{ball.position.set(0,.07,0);dirty=true},1800)}}
 
 // ---------- 3D swing replay ----------
@@ -421,13 +452,14 @@ layout();
 const startTab=(location.hash.slice(1)||'fix');cur=ST[startTab]||['fix','swing','plan','round','log'].includes(startTab)?startTab:'fix';
 const courseSel=$('#course');
 let course='generic';try{course=localStorage.getItem('gc-course')||'generic'}catch(e){}
+{const isel=$('#imagery');if(isel)isel.onchange=()=>{imageryPref=isel.value;try{localStorage.setItem('gc-imagery',imageryPref)}catch(e){}setSite('valley-oaks')}}
 if(courseSel){courseSel.value=course;courseSel.onchange=async()=>{try{localStorage.setItem('gc-course',courseSel.value)}catch(e){}const back=cur;await setSite(courseSel.value);goTo('aerial',true);setTimeout(()=>goTo(back),2200)}}
 requestAnimationFrame(frame);
-window.World={playShot,goTo,setSite};
+window.World={playShot,goTo,setSite,view:(p,t)=>{camera.position.set(...p);controls.target.set(...t);controls.update();dirty=true}};
 setSite(course).then(()=>{
   if(window.GC&&window.GC.round)window.GC.round();
   if(window.GC){const m=window.GC.M.find(x=>x.id===window.GC.store.get('miss','slice'));if(m&&cur==='fix')playShot(m)}
 });
 
 {const sel=$('#s-bay');if(sel)sel.addEventListener('change',()=>{if(!site)return;const n=+sel.value;try{localStorage.setItem('gc-bay-'+site.key,n)}catch(e){}
-  bx=(site.bayFrom+n-1)*3;rig.position.x=bx;labels[0].position.x=bx;goTo(cur==='fix'||cur==='setup'?cur:'swing');dirty=true})}
+  bx=site.bays.x0+(n-.5)*site.bays.pitch;rig.position.x=bx;labels[0].position.x=bx;goTo(cur==='fix'||cur==='setup'?cur:'swing');dirty=true})}

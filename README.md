@@ -17,7 +17,8 @@ Measurements are 2D estimates from a single camera; club and clubface aren't tra
 Pick a course from the menu at the top:
 
 - **Practice range**: the generic range.
-- **Valley Oaks, Visalia**: the real driving range at Valley Oaks Golf Course, built from public-domain data. The ground is USDA NAIP aerial imagery (via USGS The National Map) draped on USGS 3DEP 1 m elevation, with trees detected from the photo. Files are in `sites/valley-oaks/` (`site.json` holds the layout in UTM 11N, `height.bin` a 2 m height grid, `naip.jpg` the photo). The imagery was captured on 2022-06-24, before the 2025 remodel that added 26 covered Toptracer bays (modelled in 3D on the old mat line), and the target flag yardages are placeholders to confirm on site (edit `targets` in `site.json`).
+- **Valley Oaks, Visalia**: the real driving range at Valley Oaks Golf Course. By default the ground uses Esri World Imagery Wayback (release 2026-11-18, Maxar WorldView-2 capture of 2025-11-03, after the remodel), streamed live from Esri's tile service with attribution and never stored in this repo; the 26 covered bays, patio and clubhouse positions are measured from that image. A menu switches to the public-domain NAIP layer below, which is also the fallback if Esri tiles can't load. Use of Esri imagery is subject to Esri's terms of use.
+  The NAIP option is built from public-domain data. The ground is USDA NAIP aerial imagery (via USGS The National Map) draped on USGS 3DEP 1 m elevation, with trees detected from the photo. Files are in `sites/valley-oaks/` (`site.json` holds the layout in UTM 11N, `height.bin` a 2 m height grid, `naip.jpg` the photo). The imagery was captured on 2022-06-24, before the 2025 remodel that added 26 covered Toptracer bays (modelled in 3D on the old mat line), and the target flag yardages are placeholders to confirm on site (edit `targets` in `site.json`).
 
 ## Toptracer shots
 
