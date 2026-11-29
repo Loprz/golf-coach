@@ -1,0 +1,193 @@
+import {PoseLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs';
+import {analyze,points,visible,side,L} from './analysis.js';
+
+const $=s=>document.querySelector(s);
+const GC=window.GC;
+const esc=GC.esc,store=GC.store;
+const video=$('#s-video'),ov=$('#s-overlay'),octx=ov.getContext('2d');
+const status=t=>{$('#s-status').textContent=t};
+const SNAP_W=360,BUF_MS=6000;
+let landmarker=null,stream=null,running=false,buf=[],state='idle',tUp=0,tDown=0,coolUntil=0,swings=0,last=null;
+const opt=()=>({view:$('#s-view').value,hand:$('#s-hand').value});
+
+for(const id of ['s-view','s-hand','s-cam','s-voice'])try{const v=store.get(id,null);if(v!==null){const el=$('#'+id);el.type==='checkbox'?el.checked=v:el.value=v}}catch(e){}
+for(const id of ['s-view','s-hand','s-cam','s-voice'])$('#'+id).addEventListener('change',e=>{store.set(id,e.target.type==='checkbox'?e.target.checked:e.target.value);guide()});
+function guide(){
+  $('#s-guide').textContent=$('#s-view').value==='face'
+    ?'Face-on: phone at hand height, about 10 ft in front of you, square to your chest. Ball in the middle of the frame, whole body and club visible.'
+    :'Down-the-line: phone at hand height, about 10 ft behind your hands, pointing down the target line. Whole body and club visible.';
+}
+guide();
+
+async function loadModel(){
+  if(landmarker)return landmarker;
+  status('Loading pose model (first time takes a few seconds)…');
+  const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm');
+  const base='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+  const mk=delegate=>PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:base,delegate},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minTrackingConfidence:.5});
+  try{landmarker=await mk('GPU')}catch(e){landmarker=await mk('CPU')}
+  return landmarker;
+}
+
+const pool=[];
+function snap(src,w,h){
+  const c=pool.pop()||document.createElement('canvas');
+  c.width=SNAP_W;c.height=Math.round(SNAP_W*h/w);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c;
+}
+function pushFrame(f){buf.push(f);const cut=f.t-BUF_MS;while(buf.length&&buf[0].t<cut){const o=buf.shift();if(!o.keep)pool.push(o.img)}}
+
+const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+function skeleton(ctx,lm,W,H,col='#fff'){
+  ctx.lineWidth=Math.max(2,W/180);ctx.strokeStyle=col;ctx.fillStyle=col;
+  for(const [a,b] of BONES){ctx.beginPath();ctx.moveTo(lm[a].x*W,lm[a].y*H);ctx.lineTo(lm[b].x*W,lm[b].y*H);ctx.stroke()}
+  for(const i of [0,11,12,13,14,15,16,23,24,25,26,27,28]){ctx.beginPath();ctx.arc(lm[i].x*W,lm[i].y*H,ctx.lineWidth*1.4,0,7);ctx.fill()}
+}
+
+// ----- live camera -----
+async function startCam(){
+  try{
+    await loadModel();
+    stopCam();
+    const front=$('#s-cam').value==='user';
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:front?'user':'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
+    video.srcObject=stream;video.classList.toggle('mirror',front);ov.classList.toggle('mirror',front);
+    await video.play();running=true;buf=[];state='idle';
+    $('#s-start').textContent='Stop camera';
+    status('Step into frame: whole body and club visible.');
+    loop();
+  }catch(e){status(e.name==='NotAllowedError'?'Camera permission was denied. Allow camera access for this site and try again.':'Could not start the camera: '+e.message)}
+}
+function stopCam(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('#s-start').textContent='Start camera'}
+$('#s-start').onclick=()=>running?(stopCam(),status('Camera stopped.')):startCam();
+document.addEventListener('tab',e=>{if(e.detail!=='swing'&&running){stopCam();status('Camera stopped.')}});
+
+let lastTs=0;
+function loop(){
+  if(!running)return;
+  const next=()=>video.requestVideoFrameCallback?video.requestVideoFrameCallback(loop):requestAnimationFrame(loop);
+  const W=video.videoWidth,H=video.videoHeight;if(!W){next();return}
+  let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
+  const r=landmarker.detectForVideo(video,ts);const lm=r.landmarks&&r.landmarks[0];
+  if(ov.width!==W){ov.width=W;ov.height=H}
+  octx.clearRect(0,0,W,H);
+  if(lm){
+    skeleton(octx,lm,W,H,visible(lm)?'#7CFC9A':'#ffcc33');
+    pushFrame({t:ts,lm,img:snap(video,W,H)});
+    detect(lm,ts,W/H);
+  }else if(state!=='cool')status('Step into frame: whole body and club visible.');
+  next();
+}
+function detect(lm,ts,k){
+  if(ts<coolUntil)return;
+  if(!visible(lm,.4)){status('Can\'t see your whole body. Step back or move the phone.');state='idle';return}
+  const p=points(lm),T=Math.hypot((p.sh.x-p.hip.x)*k,p.sh.y-p.hip.y);
+  if(state==='idle'||state==='cool'){state='idle';status('Ready. Make a full swing.');if(p.hands.y<p.sh.y){state='up';tUp=ts}}
+  else if(state==='up'){if(p.hands.y>p.hip.y-0.15*T){state='down';tDown=ts}else if(ts-tUp>4000)state='idle'}
+  else if(state==='down'&&ts-tDown>900){
+    const k2=k,frames=buf.filter(f=>f.t>=tUp-2500);state='cool';coolUntil=ts+2500;
+    status('Swing captured. Analyzing…');
+    finish(frames,k2,'live');
+  }
+}
+
+// ----- uploaded clip -----
+$('#s-file').addEventListener('change',async e=>{
+  const file=e.target.files[0];if(!file)return;
+  stopCam();
+  try{await loadModel()}catch(err){status('Could not load the pose model: '+err.message);return}
+  const url=URL.createObjectURL(file);const v=document.createElement('video');v.muted=true;v.playsInline=true;v.src=url;v.preload="auto";
+  await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=()=>rej(new Error('unsupported video'))}).catch(err=>{status('Could not open that video.');throw err});
+  await v.play().catch(()=>{});v.pause();
+  const dur=Math.min(v.duration||0,12),step=1/30,W=v.videoWidth,H=v.videoHeight,frames=[];
+  video.srcObject=null;video.src=url;video.classList.remove('mirror');ov.classList.remove('mirror');
+  ov.width=W;ov.height=H;
+  for(let t=0;t<dur;t+=step){
+    await new Promise(r=>{v.onseeked=r;v.currentTime=t});
+    let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
+    const r=landmarker.detectForVideo(v,ts),lm=r.landmarks&&r.landmarks[0];
+    if(lm)frames.push({t:t*1000,lm,img:snap(v,W,H)});
+    status(`Reading clip… ${Math.round(t/dur*100)}%`);
+  }
+  e.target.value='';
+  if(!frames.length){status('No golfer found in that clip. Make sure your whole body is visible.');return}
+  finish(frames,W/H,'clip');
+});
+
+// ----- results -----
+const KEYS=[['address','Address'],['top','Top'],['impact','Impact'],['finish','Finish']];
+function finish(frames,k,src){
+  const o=opt(),res=analyze(frames,{...o,k});
+  if(!res.ok){status(res.reason);return}
+  frames.forEach(f=>f.keep=true);
+  swings++;last={frames,res,k,o};
+  status(`Swing ${swings} analyzed.${src==='live'?' Make another swing any time.':''}`);
+  drawKeys(frames,res,k,o);report(res,o);
+  if($('#s-voice').checked)speak(res);
+  $('#s-results').hidden=false;
+}
+function drawKeys(frames,res,k,o){
+  const S=side(o.hand),ph=res.ph,A=frames[ph.address].lm,path=frames.slice(ph.address,ph.finish+1).map(f=>points(f.lm).hands);
+  const topRel=ph.top-ph.address,impRel=ph.impact-ph.address;
+  $('#s-keys').innerHTML=KEYS.map(([id,n])=>`<figure><canvas id="k-${id}"></canvas><figcaption>${n}</figcaption></figure>`).join('');
+  for(const [id] of KEYS){
+    const f=frames[ph[id]],c=$('#k-'+id),img=f.img,W=img.width,H=img.height;c.width=W;c.height=H;
+    const x=c.getContext('2d');x.drawImage(img,0,0);
+    const ap=points(A);x.setLineDash([6,5]);x.lineWidth=2;
+    // address references: head circle and hip line
+    x.strokeStyle='rgba(255,255,255,.85)';x.beginPath();x.arc(ap.nose.x*W,ap.nose.y*H,W*.05,0,7);x.stroke();
+    x.beginPath();x.moveTo(ap.hip.x*W,ap.hip.y*H-H*.25);x.lineTo(ap.hip.x*W,ap.hip.y*H+H*.2);x.stroke();x.setLineDash([]);
+    // hand path: backswing white, downswing red, follow-through yellow
+    const segs=[[0,topRel,'#ffffff'],[topRel,impRel,'#e0412b'],[impRel,path.length-1,'#ffd34d']];
+    x.lineWidth=3;for(const [s,e,col] of segs){x.strokeStyle=col;x.beginPath();for(let i=s;i<=e;i++){const p=path[i];i===s?x.moveTo(p.x*W,p.y*H):x.lineTo(p.x*W,p.y*H)}x.stroke()}
+    skeleton(x,f.lm,W,H,'rgba(124,252,154,.9)');
+    const p=points(f.lm);x.strokeStyle='#4db8ff';x.lineWidth=3;x.beginPath();x.moveTo(p.hip.x*W,p.hip.y*H);x.lineTo(p.sh.x*W,p.sh.y*H);x.stroke();
+  }
+}
+const NICE={headSway:'Head sway (backswing)',hipSway:'Hip sway (backswing)',hipShift:'Hip shift to target (impact)',finishBalance:'Finish over lead foot (0–1)',shoulderWidthAtTop:'Shoulder width at top vs address',leadArmAtTop:'Lead arm angle at top (°)',headLift:'Head rise by impact',earlyExtension:'Hips toward ball (impact)',spineAddress:'Spine bend at address (°)',spineImpact:'Spine bend at impact (°)',postureLoss:'Posture lost (°)',headToBall:'Head toward ball (impact)',pathDiff:'Downswing hands outside backswing',downswingFrames:'Frames in downswing'};
+function report(res,o){
+  const main=res.faults.find(f=>!f.minor)||res.faults[0];
+  const M=GC.M,drill=main&&M.find(m=>m.id===main.miss);
+  $('#s-report').innerHTML=
+   (res.warn?`<p class="note">${esc(res.warn)}</p>`:'')+
+   (main?`<h2>${esc(main.title)}</h2><p>${esc(main.why)}</p><div class="fix"><b>Your one fix</b>${esc(main.fix)}</div>`
+        :`<h2>No big faults found from this angle</h2><p>Nice. Check the other angle to be sure.</p>`)+
+   (res.faults.length>1?`<div class="lab">Also noticed</div><ul>${res.faults.filter(f=>f!==main).map(f=>`<li>${esc(f.title)}</li>`).join('')}</ul>`:'')+
+   (res.good.length?`<div class="lab">Looking good</div><ul>${res.good.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>`:'')+
+   `<div class="fix"><b>Next camera angle: ${res.next.view==='dtl'?'down-the-line':'face-on'}</b>${esc(res.next.why)}</div>`+
+   `<div class="row">${drill?`<button class="btn" id="s-drills">Drills for this</button>`:''}<button class="btn alt" id="s-switch">Switch to ${res.next.view==='dtl'?'down-the-line':'face-on'}</button><button class="btn alt" id="s-log">Log this swing</button></div>`+
+   `<details style="margin-top:14px"><summary>Measurements</summary><table class="m">${Object.entries(res.m).map(([k,v])=>`<tr><td>${esc(NICE[k]||k)}</td><td>${esc(v)}</td></tr>`).join('')}</table><p class="note">Distances are in torso-lengths (shoulders to hips). Measured in 2D from one camera, so treat them as estimates.</p></details>`;
+  if(drill)$('#s-drills').onclick=()=>{GC.show(drill.id);GC.tab('fix')};
+  $('#s-switch').onclick=()=>{$('#s-view').value=res.next.view;store.set('s-view',res.next.view);guide();status(`Switched to ${res.next.view==='dtl'?'down-the-line':'face-on'}. Move the phone, then swing.`)};
+  $('#s-log').onclick=()=>{GC.addLog(main?main.miss:'general',`Swing check (${o.view==='face'?'face-on':'down-the-line'}): ${main?main.title:'no big faults'}.`);$('#s-log').textContent='Logged'};
+  $('#s-ai-out').textContent='';
+}
+function speak(res){
+  try{const main=res.faults.find(f=>!f.minor)||res.faults[0];const u=new SpeechSynthesisUtterance(main?`${main.title}. ${main.fix}`:'Solid swing from this angle.');speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+}
+
+// ----- optional Claude coaching (user's own API key, stored only in this browser) -----
+$('#s-key').value=store.get('apikey','');
+$('#s-key').addEventListener('change',e=>store.set('apikey',e.target.value.trim()));
+$('#s-forget').onclick=()=>{store.set('apikey','');$('#s-key').value='';$('#s-ai-out').textContent='Key removed from this browser.'};
+$('#s-ai').onclick=async()=>{
+  const key=$('#s-key').value.trim(),out=$('#s-ai-out');
+  if(!last){out.textContent='Analyze a swing first.';return}
+  if(!key){out.textContent='Add your Anthropic API key below to use Claude coaching.';return}
+  out.textContent='Asking Claude…';
+  const imgs=KEYS.map(([id])=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:$('#k-'+id).toDataURL('image/jpeg',.8).split(',')[1]}}));
+  const miss=store.get('miss','');
+  const text=`I'm a ${last.o.hand}-handed golfer. Camera angle: ${last.o.view==='face'?'face-on':'down-the-line'}. My usual miss: ${miss||'not set'}.
+The 4 images are address, top, impact and finish with pose tracking drawn on: green skeleton, blue spine line, dashed white circle = head position at address, dashed white vertical line = hip position at address, hand path white (backswing), red (downswing), yellow (follow-through).
+Measurements (2D estimates, distances in torso-lengths): ${JSON.stringify(last.res.m)}
+Rule-based faults flagged: ${last.res.faults.map(f=>f.title).join('; ')||'none'}.
+As my golf coach: name the ONE priority fault, explain briefly what you see in the frames, give one feel cue and one drill with reps, and tell me which camera angle (face-on or down-the-line) to film next and what you want to check with it. Be honest about what 2D pose tracking can't show (e.g. clubface). Keep it under 180 words, plain text.`;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:$('#s-model').value,max_tokens:600,messages:[{role:'user',content:[...imgs,{type:'text',text}]}]})});
+    const j=await r.json();
+    if(!r.ok){out.textContent='Claude request failed: '+(j.error&&j.error.message||r.status);return}
+    const reply=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');
+    out.textContent=reply;
+    if($('#s-voice').checked)try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(reply))}catch(e){}
+  }catch(e){out.textContent='Could not reach Claude: '+e.message}
+};

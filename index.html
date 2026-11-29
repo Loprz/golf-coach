@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golf Coach</title>
+<meta name="theme-color" content="#145234">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Your pocket golf coach</h1>
+  <p>Pick your miss or film your swing, get one fix and the drills for it, build a practice session, and see where your rounds are leaking shots.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-t="fix" aria-selected="true">Fix my miss</button>
+    <button role="tab" data-t="swing" aria-selected="false">Swing check</button>
+    <button role="tab" data-t="plan" aria-selected="false">Practice plan</button>
+    <button role="tab" data-t="round" aria-selected="false">Round review</button>
+    <button role="tab" data-t="log" aria-selected="false">Session log</button>
+  </div>
+</header>
+<main>
+<section id="fix">
+  <div class="grid">
+    <div>
+      <div class="lab">Full swing</div><div class="chips" id="c-full"></div>
+      <div class="lab">Contact</div><div class="chips" id="c-contact"></div>
+      <div class="lab">Short game and putting</div><div class="chips" id="c-short"></div>
+      <div class="fig"><svg id="pic" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-label="Diagram of the miss"></svg><span class="tag" id="pictag"></span></div>
+    </div>
+    <div class="card" id="rx"></div>
+  </div>
+</section>
+
+
+<section id="swing" hidden>
+  <div class="grid">
+    <div>
+      <div class="form">
+        <label>Camera angle<select id="s-view"><option value="face">Face-on</option><option value="dtl">Down-the-line</option></select></label>
+        <label>You swing<select id="s-hand"><option value="right">Right-handed</option><option value="left">Left-handed</option></select></label>
+        <label>Camera<select id="s-cam"><option value="environment">Back camera</option><option value="user">Front camera</option></select></label>
+      </div>
+      <p class="note" id="s-guide"></p>
+      <div class="stage"><video id="s-video" playsinline muted></video><canvas id="s-overlay"></canvas><span class="tag" id="s-status">Start the camera, or upload a clip (slow-motion works best).</span></div>
+      <div class="row"><button class="btn" id="s-start">Start camera</button><label class="btn alt filebtn">Upload a clip<input type="file" id="s-file" accept="video/*"></label><label class="check"><input type="checkbox" id="s-voice"> Speak tips</label></div>
+      <p class="note">Pose tracking runs on your device. Video never leaves your phone unless you ask Claude, which sends only the four key frames.</p>
+    </div>
+    <div class="card" id="s-card">
+      <div id="s-results" hidden>
+        <div id="s-keys" class="keys"></div>
+        <div id="s-report"></div>
+        <div class="ai">
+          <div class="row"><button class="btn" id="s-ai">Ask Claude about this swing</button><select id="s-model" aria-label="Claude model" style="width:auto"><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select></div>
+          <p id="s-ai-out" class="aiout"></p>
+        </div>
+      </div>
+      <div id="s-empty"><h2>How it works</h2><ol><li>Pick the camera angle and set the phone up as described.</li><li>Start the camera and step into frame. The skeleton turns green when it can see all of you.</li><li>Swing. It catches each full swing automatically and pulls out address, top, impact and finish.</li><li>You get one priority fix, drills, and which angle to film next.</li></ol></div>
+      <details class="keybox"><summary>Claude coaching setup (optional)</summary>
+        <label style="margin-top:10px">Anthropic API key<input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+        <p class="note">Stored only in this browser and sent only to api.anthropic.com. Use a key with a low spend limit. <button class="linkbtn" id="s-forget">Remove key</button></p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="plan" hidden>
+  <div class="grid">
+    <div class="card">
+      <h2>Build a session</h2>
+      <div class="form" style="margin-top:14px">
+        <label>Time<select id="p-time"><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>60 min</option><option value="90">90 min</option></select></label>
+        <label>Where<select id="p-where"><option value="range">Driving range</option><option value="home">At home</option><option value="short">Short game area</option></select></label>
+        <label>Focus<select id="p-focus"></select></label>
+      </div>
+      <div class="row"><button class="btn" id="p-go">Build plan</button><button class="btn alt" id="p-save">Log this session</button></div>
+      <p class="note">Plans follow a simple pattern: warm up, work one fix with blocked reps, test it with random practice, then finish on short game.</p>
+    </div>
+    <div class="card"><h2 id="p-title">Today's plan</h2><div id="p-out"></div></div>
+  </div>
+</section>
+
+<section id="round" hidden>
+  <div class="grid">
+    <div class="card">
+      <h2>Enter your last round</h2>
+      <div class="form" style="margin-top:14px">
+        <label>Handicap<input id="r-hcp" type="number" min="0" max="40" step="0.1" value="15"></label>
+        <label>Score<input id="r-score" type="number" min="50" max="150" value="88"></label>
+        <label>Fairways hit<input id="r-fir" type="number" min="0" max="18" value="6"></label>
+        <label>Fairway holes<input id="r-firn" type="number" min="1" max="18" value="14"></label>
+        <label>Greens in regulation<input id="r-gir" type="number" min="0" max="18" value="3"></label>
+        <label>Putts<input id="r-putts" type="number" min="0" max="72" value="35"></label>
+        <label>Penalty strokes<input id="r-pen" type="number" min="0" max="30" value="3"></label>
+      </div>
+      <p class="note">Compared with rough averages for golfers at your handicap. Estimates, not tour-grade strokes gained.</p>
+    </div>
+    <div class="card"><h2 id="r-title">Where the shots went</h2><div id="r-out"></div></div>
+  </div>
+</section>
+
+<section id="log" hidden>
+  <div class="grid">
+    <div class="card">
+      <h2>Log a session</h2>
+      <div class="form" style="margin-top:14px">
+        <label>Date<input id="l-date" type="date"></label>
+        <label>Focus<select id="l-focus"></select></label>
+        <label>How did it go?<select id="l-rate"><option value="3">Clicking</option><option value="2" selected>Some progress</option><option value="1">Struggled</option></select></label>
+      </div>
+      <label style="margin-top:12px">Notes and feels that worked<textarea id="l-notes" placeholder="e.g. Towel drill fixed the fat strikes after 15 balls"></textarea></label>
+      <div class="row"><button class="btn" id="l-add">Save session</button><span class="note" id="l-msg"></span></div>
+    </div>
+    <div><h2 style="margin-bottom:12px">Recent sessions</h2><div class="log" id="l-list"></div></div>
+  </div>
+</section>
+</main>
+<script src="app.js" defer></script>
+<script type="module" src="swing.js"></script>
+</body>
+</html>
