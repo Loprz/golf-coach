@@ -201,7 +201,7 @@ function goTo(name,instant){cur=name;const s=ST[name];if(!s)return;
   const hide=name==='green'?['fix','plan']:name==='setup'||name==='real'?['swing','fix']:[name];labels.forEach(l=>{l.visible=!hide.includes(l.userData.tab)});
   const to={p:new THREE.Vector3(...s.p),t:new THREE.Vector3(...s.t)};
   if(['fix','swing','setup'].includes(name)){to.p.x+=bx;to.t.x+=bx;to.p.z+=bz;to.t.z+=bz}
-  if(innerWidth<600&&!['fix','focus','setup','real'].includes(name))to.p.sub(to.t).multiplyScalar(1.5).add(to.t);
+  if(innerWidth<600&&!['fix','focus','real'].includes(name))to.p.sub(to.t).multiplyScalar(1.5).add(to.t);
   if(instant){camera.position.copy(to.p);controls.target.copy(to.t);controls.update();dirty=true;return}
   fly={from:{p:camera.position.clone(),t:controls.target.clone()},to,t0:performance.now(),dur:1500};controls.enabled=false;}
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
