@@ -60,6 +60,7 @@ async function startCam(){
 function stopCam(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('#s-start').textContent='Start camera'}
 $('#s-start').onclick=()=>running?(stopCam(),status('Camera stopped.')):startCam();
 document.addEventListener('tab',e=>{if(e.detail!=='swing'&&running){stopCam();status('Camera stopped.')}});
+document.addEventListener('arstart',()=>{if(running){stopCam();status('Camera stopped for AR.')}});
 
 let lastTs=0;
 function loop(){

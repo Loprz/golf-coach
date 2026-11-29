@@ -323,12 +323,14 @@ function setReplay(d){
   const plane=new THREE.Mesh(new THREE.PlaneGeometry(3.2,3.6),new THREE.MeshBasicMaterial({color:'#9fd0ff',transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}));
   plane.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u,v,n));plane.position.copy(v).multiplyScalar(1.6);rep.group.add(plane);
   rep.t=rep.times[ph.address];rep.playing=true;showFrame();
-  $('#replaybar').hidden=false;$('#rb-play').textContent='Pause';$('#rb-scrub').max=Math.round(rep.dur);
+  $('#replaybar').hidden=false;$('#rb-play').textContent='Pause';const arb=$('#rb-ar');if(arb)arb.hidden=false;$('#rb-scrub').max=Math.round(rep.dur);
   $('#rb-marks').innerHTML=['address','top','impact','finish'].map(k=>`<button data-t="${rep.times[ph[k]]}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
   goTo('swing');dirty=true}
-function showFrame(){if(!rep.frames)return;let i=0;while(i<rep.times.length-1&&rep.times[i+1]<=rep.t)i++;
-  const j=Math.min(i+1,rep.frames.length-1),span=(rep.times[j]-rep.times[i])||1,f=Math.min(1,Math.max(0,(rep.t-rep.times[i])/span));
-  pose(live,rep.frames[i].map((p,k)=>p.clone().lerp(rep.frames[j][k],f)));$('#rb-scrub').value=Math.round(rep.t);dirty=true}
+function frameAt(t){let i=0;while(i<rep.times.length-1&&rep.times[i+1]<=t)i++;
+  const j=Math.min(i+1,rep.frames.length-1),span=(rep.times[j]-rep.times[i])||1,f=Math.min(1,Math.max(0,(t-rep.times[i])/span));
+  return rep.frames[i].map((p,k)=>p.clone().lerp(rep.frames[j][k],f))}
+function showFrame(){if(!rep.frames)return;
+  pose(live,frameAt(rep.t));$('#rb-scrub').value=Math.round(rep.t);dirty=true}
 $('#rb-play').onclick=()=>{if(focused){clearFocus();goTo('swing')}rep.playing=!rep.playing;$('#rb-play').textContent=rep.playing?'Pause':'Play'};
 $('#rb-speed').onchange=e=>{rep.speed=+e.target.value};
 $('#rb-scrub').oninput=e=>{rep.playing=false;$('#rb-play').textContent='Play';rep.t=+e.target.value;showFrame()};
@@ -446,7 +448,7 @@ function frame(now){
   if(shot){stepShot(now);dirty=true}
   if(rep.playing&&rep.frames){rep.t+=16.7*rep.speed;const end=rep.times[rep.ph.finish]+400;if(rep.t>end){rep.t=rep.times[rep.ph.address];rep.loops++;const main=(rep.faults||[]).find(f=>!f.minor);if(rep.loops===1&&main&&FOCUS[main.id]&&cur==='swing'){focusFault(main);return}}showFrame()}
   if(controls.update())dirty=true;
-  if(dirty){renderer.render(scene,camera);dirty=false}
+  if(dirty&&!paused){renderer.render(scene,camera);dirty=false}
 }
 layout();
 const startTab=(location.hash.slice(1)||'fix');cur=ST[startTab]||['fix','swing','plan','round','log'].includes(startTab)?startTab:'fix';
@@ -455,7 +457,24 @@ let course='generic';try{course=localStorage.getItem('gc-course')||'generic'}cat
 {const isel=$('#imagery');if(isel)isel.onchange=()=>{imageryPref=isel.value;try{localStorage.setItem('gc-imagery',imageryPref)}catch(e){}setSite('valley-oaks')}}
 if(courseSel){courseSel.value=course;courseSel.onchange=async()=>{try{localStorage.setItem('gc-course',courseSel.value)}catch(e){}const back=cur;await setSite(courseSel.value);goTo('aerial',true);setTimeout(()=>goTo(back),2200)}}
 requestAnimationFrame(frame);
-window.World={playShot,goTo,setSite,view:(p,t)=>{camera.position.set(...p);controls.target.set(...t);controls.update();dirty=true}};
+// ---------- hand-off to AR: a self-contained avatar of the current swing ----------
+function avatarForAR(){
+  if(!rep.frames)return null;const ph=rep.ph,g=new THREE.Group();
+  const sk=makeSkeleton('#7CFC9A',1),gh=makeSkeleton('#ffffff',.3);pose(gh,rep.frames[ph.address]);g.add(sk.g,gh.g);
+  const hands=fr=>fr[15].clone().add(fr[16]).multiplyScalar(.5),hp=rep.frames.slice(ph.address,ph.finish+1).map(hands),cols=[];
+  hp.forEach((_,k)=>cols.push(...(k<=ph.top-ph.address?[1,1,1]:k<=ph.impact-ph.address?[.88,.25,.17]:[1,.83,.3])));
+  const lg=new THREE.BufferGeometry().setFromPoints(hp);lg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));g.add(new THREE.Line(lg,new THREE.LineBasicMaterial({vertexColors:true})));
+  const b=new THREE.Mesh(new THREE.SphereGeometry(.0214*2.2,20,14),M('#ffffff',{roughness:.4}));b.position.set(0,.047,0);g.add(b);
+  const mat=new THREE.Mesh(new THREE.BoxGeometry(1.5,.012,1.5),M('#2f6e3c'));mat.position.set(-.35,.006,0);mat.receiveShadow=true;g.add(mat);
+  let info=null;
+  if(focused&&FOCUS[focused.id]){const cfg=FOCUS[focused.id],lead=rep.hand==='left'?[12,14,16]:[11,13,15],js=cfg.j==='leadArm'?lead:cfg.j;
+    for(const i of js){sk.j[i].material=hiMat;sk.j[i].scale.setScalar(1.7)}info={title:focused.title,fix:focused.fix,phase:cfg.ph}}
+  const t0=rep.times[ph.address],t1=rep.times[ph.finish]+400,span=t1-t0+900;
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+  return {group:g,info,update:(ms,speed)=>{const t=t0+((ms*speed)%span);pose(sk,frameAt(Math.min(t,t1)))},
+    freezeAt:(name)=>{const i=name==='mid'?Math.round((ph.top+ph.impact)/2):ph[name];pose(sk,rep.frames[i])}}}
+let paused=false;
+window.World={avatarForAR,pause:(v)=>{paused=v;dirty=true},playShot,goTo,setSite,view:(p,t)=>{camera.position.set(...p);controls.target.set(...t);controls.update();dirty=true}};
 setSite(course).then(()=>{
   if(window.GC&&window.GC.round)window.GC.round();
   if(window.GC){const m=window.GC.M.find(x=>x.id===window.GC.store.get('miss','slice'));if(m&&cur==='fix')playShot(m)}

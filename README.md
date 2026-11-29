@@ -23,3 +23,9 @@ Pick a course from the menu at the top:
 ## Toptracer shots
 
 In the hitting bay, "Add your Toptracer shot" takes a screenshot of the bay screen or the Toptracer Range app (read by Claude with your own API key) or typed numbers. The shot plays as the real ball flight from your bay and is compared with the faults the camera saw on your last swing. Shots are stored in the browser in the GSPro OpenConnect shape (which OpenGolfAPI accepts as OpenShot), with `x-toptracer` and `x-golfcoach` extension fields, and can be copied as JSON.
+
+## AR swing replay
+
+After a swing, "View in AR" (in the replay bar) places your 3D swing life-size on the floor through your phone's camera, using the 8th Wall XR Engine (`@8thwall/engine-binary`, loaded from jsDelivr only when you tap the button). Walk around it, slow it down, or hold it at address, top, halfway down, impact or finish; the coaching highlight carries over. Needs Safari on iPhone/iPad or Chrome on Android, with camera and motion access.
+
+The XR Engine is © 2026 Niantic Spatial, Inc. and is used under the [XR Engine License Agreement](https://github.com/8thwall/engine/blob/main/LICENSE), provided without warranty. This project is not affiliated with or endorsed by Niantic Spatial.

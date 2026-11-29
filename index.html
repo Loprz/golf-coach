@@ -21,10 +21,21 @@
     <button role="tab" data-t="log" aria-selected="false">Clubhouse</button>
   </nav>
 </header>
+<div id="ar" hidden>
+  <canvas id="ar-canvas"></canvas>
+  <div class="ar-top"><p id="ar-msg"></p><button class="btn" id="ar-close">Close AR</button></div>
+  <div id="ar-cap" hidden><b></b><span></span></div>
+  <div class="ar-bottom">
+    <select id="ar-phase" aria-label="Pose"><option value="play">Play swing</option><option value="address">Hold at address</option><option value="top">Hold at the top</option><option value="mid">Hold halfway down</option><option value="impact">Hold at impact</option><option value="finish">Hold at the finish</option></select>
+    <select id="ar-speed" aria-label="Speed"><option value="0.25">¼ speed</option><option value="0.5" selected>½ speed</option><option value="1">Real time</option></select>
+    <button class="btn alt" id="ar-rot">Turn 90°</button>
+    <p class="ar-legal">AR powered by the 8th Wall XR Engine, © 2026 Niantic Spatial, Inc., used under the <a href="https://github.com/8thwall/engine/blob/main/LICENSE">XR Engine License Agreement</a>, provided without warranty. Not affiliated with or endorsed by Niantic Spatial.</p>
+  </div>
+</div>
 <p id="credit" hidden>Valley Oaks: USDA NAIP imagery (June 2022, before the 2025 range remodel) and USGS 3DEP elevation, both public domain. The 26 covered bays are modelled; target flags are approximate.</p>
 <div id="coachcap" hidden><i></i><b></b><span></span><div class="rb-row"><button class="btn" id="cc-replay">Replay swing</button><button class="btn alt" id="cc-close">Close</button></div></div>
 <div id="replaybar" hidden>
-  <div class="rb-row"><button class="btn" id="rb-play">Pause</button><select id="rb-speed" aria-label="Replay speed"><option value="0.25">¼ speed</option><option value="0.5" selected>½ speed</option><option value="1">Real time</option></select><input type="range" id="rb-scrub" min="0" max="1000" value="0" aria-label="Scrub swing"></div>
+  <div class="rb-row"><button class="btn" id="rb-play">Pause</button><button class="btn alt" id="rb-ar" hidden onclick="document.dispatchEvent(new Event('arview'))">View in AR</button><select id="rb-speed" aria-label="Replay speed"><option value="0.25">¼ speed</option><option value="0.5" selected>½ speed</option><option value="1">Real time</option></select><input type="range" id="rb-scrub" min="0" max="1000" value="0" aria-label="Scrub swing"></div>
   <div class="rb-row" id="rb-marks"></div>
   <div class="legend"><span class="k g"></span>You <span class="k w"></span>Address ghost <span class="k p"></span>Swing plane · hand path: <span class="k w"></span>back <span class="k r"></span>down <span class="k y"></span>through. Drag to orbit.</div>
 </div>
@@ -148,6 +159,7 @@
 <script src="app.js" defer></script>
 <script type="module" src="swing.js"></script>
 <script type="module" src="world.js"></script>
+<script type="module" src="ar.js"></script>
 <script>document.getElementById('grab').onclick=()=>document.getElementById('panel').classList.toggle('min')</script>
 </body>
 </html>
