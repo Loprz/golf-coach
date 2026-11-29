@@ -12,7 +12,7 @@
 <body>
 <canvas id="world" aria-label="3D driving range. Use the buttons to move between stations."></canvas>
 <header class="hud">
-  <div class="brand"><h1>Golf Coach</h1><span>Tap a station or a sign on the range</span></div>
+  <div class="brand"><h1>Golf Coach</h1><span>Tap a station or a sign on the range</span><select id="course" aria-label="Course"><option value="generic">Practice range</option><option value="valley-oaks">Valley Oaks, Visalia</option></select></div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-t="fix" aria-selected="true">The range</button>
     <button role="tab" data-t="swing" aria-selected="false">Hitting bay</button>
@@ -21,6 +21,7 @@
     <button role="tab" data-t="log" aria-selected="false">Clubhouse</button>
   </nav>
 </header>
+<p id="credit" hidden>Valley Oaks: USDA NAIP imagery and USGS 3DEP elevation (public domain). Imagery may predate the Toptracer upgrade; target flags are approximate.</p>
 <div id="replaybar" hidden>
   <div class="rb-row"><button class="btn" id="rb-play">Pause</button><select id="rb-speed" aria-label="Replay speed"><option value="0.25">¼ speed</option><option value="0.5" selected>½ speed</option><option value="1">Real time</option></select><input type="range" id="rb-scrub" min="0" max="1000" value="0" aria-label="Scrub swing"></div>
   <div class="rb-row" id="rb-marks"></div>
