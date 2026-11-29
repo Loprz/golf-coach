@@ -119,7 +119,7 @@ function finish(frames,k,src){
   const o=opt(),res=analyze(frames,{...o,k});
   if(!res.ok){status(res.reason);return}
   frames.forEach(f=>f.keep=true);
-  swings++;last={frames,res,k,o};
+  swings++;last={frames,res,k,o,when:Date.now()};
   status(`Swing ${swings} analyzed.${src==='live'?' Make another swing any time.':''}`);
   drawKeys(frames,res,k,o);report(res,o);
   if($('#s-voice').checked)speak(res);
@@ -194,3 +194,56 @@ As my golf coach: name the ONE priority fault, explain briefly what you see in t
     if($('#s-voice').checked)try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(reply))}catch(e){}
   }catch(e){out.textContent='Could not reach Claude: '+e.message}
 };
+
+// ----- Toptracer shot: screenshot -> numbers -> OpenShot record -> 3D flight -----
+const TT=['carry','total','speed','launch','height','offline','curve'];
+let shots=store.get('shots',[]);
+function ttCount(){$('#tt-count').textContent=shots.length?`${shots.length} shot${shots.length>1?'s':''} saved in this browser.`:''}
+ttCount();
+$('#tt-file').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;const msg=$('#tt-msg'),key=$('#s-key').value.trim();
+  if(!key){msg.textContent='Add your Anthropic API key under "Claude coaching setup" to read screenshots, or type the numbers in.';return}
+  msg.textContent='Reading the screenshot…';
+  const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(f)});
+  const prompt='This is a screenshot of a Toptracer Range shot (bay screen or app). Return ONLY a JSON object with these keys, using null for anything not shown: club (string), carry_yd, total_yd, ball_speed_mph, launch_deg, height_ft, offline_yd (negative = left, positive = right), curve_yd (negative = left, positive = right). Convert metres to yards and metres to feet if needed. If several shots are shown, use the most recent one.';
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:$('#s-model').value,max_tokens:300,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:f.type||'image/jpeg',data:b64}},{type:'text',text:prompt}]}]})});
+    const j=await r.json();if(!r.ok){msg.textContent='Claude request failed: '+(j.error&&j.error.message||r.status);return}
+    const txt=(j.content||[]).map(c=>c.text||'').join(''),m=txt.match(/\{[\s\S]*\}/);if(!m){msg.textContent='Could not find shot numbers in that image.';return}
+    const d=JSON.parse(m[0]),map={carry:'carry_yd',total:'total_yd',speed:'ball_speed_mph',launch:'launch_deg',height:'height_ft',offline:'offline_yd',curve:'curve_yd'};
+    for(const k of TT){const v=d[map[k]];$('#tt-'+k).value=v==null?'':v}
+    if(d.club){const o=[...$('#tt-club').options].find(o=>o.text.toLowerCase().replace(/\s/g,'')===String(d.club).toLowerCase().replace(/\s/g,''));if(o)$('#tt-club').value=o.value}
+    msg.textContent='Numbers filled in. Check them, then save.';
+  }catch(err){msg.textContent='Could not read the screenshot: '+err.message}
+});
+function verdict(d,res,hand){
+  // what the ball did vs what the camera saw (right-handed view; mirrored for lefties)
+  const sgn=hand==='left'?-1:1,curve=(d.curve||0)*sgn,off=(d.offline||0)*sgn,start=off-curve,ids=res?res.faults.map(f=>f.id):[];
+  const shape=curve>4?(start<-3?'pull-slice':'slice'):curve<-4?(start>3?'push-hook':'hook'):start>5?'push':start<-5?'pull':'straight';
+  const lines={slice:'curved right',pullslice:'started left and curved right',hook:'curved left',pushhook:'started right and curved left',push:'started right and stayed right',pull:'started left and stayed left',straight:'flew fairly straight'};
+  let link='';
+  if(ids.includes('ott')&&['slice','pull-slice','pull'].includes(shape))link='That matches the over-the-top move the camera caught: an out-to-in path pulls the ball left or puts slice spin on it.';
+  else if(ids.includes('stuck')&&['push','hook','push-hook'].includes(shape))link='That matches the hands getting stuck inside: an in-to-out path pushes it right or hooks it left.';
+  else if((ids.includes('ee')||ids.includes('posture'))&&['push','slice','hook'].includes(shape))link='Early extension crowds your arms, which often shows up as blocks to the right or flips to the left.';
+  else if(ids.includes('hangback')||ids.includes('sway'))link='With your weight hanging back, watch the carry number: thin and fat strikes rob distance first.';
+  else if(res&&!res.faults.length)link='The camera saw no big faults, so any curve here is likely clubface. A 2D camera can\'t see the face, so check grip and alignment.';
+  else if(res)link='The camera faults and this ball flight don\'t line up clearly. Film the other angle to pin it down.';
+  return `The ball ${lines[shape.replace('-','')]}${d.carry?`, ${d.carry} yd carry`:''}. ${link}`;
+}
+$('#tt-save').onclick=()=>{
+  const n=id=>{const v=parseFloat($('#tt-'+id).value);return isFinite(v)?v:null},d={club:$('#tt-club').value};TT.forEach(k=>d[k]=n(k));
+  if(d.carry==null){$('#tt-msg').textContent='Enter at least the carry distance.';return}
+  const o=opt(),recent=last&&Date.now()-(last.when||0)<5*60*1000?last:null;
+  const rec={DeviceID:'Toptracer Range (entered)',Units:'Yards',ShotNumber:shots.length+1,APIversion:'1',
+    BallData:{Speed:d.speed,VLA:d.launch,HLA:d.carry&&d.offline!=null?+(Math.atan2((d.offline-(d.curve||0))*0.9144,d.carry*0.9144)*180/Math.PI).toFixed(1):null,CarryDistance:d.carry},
+    ShotDataOptions:{ContainsBallData:true,ContainsClubData:false},
+    'x-toptracer':{club:d.club,total_yd:d.total,height_ft:d.height,offline_yd:d.offline,curve_yd:d.curve},
+    'x-golfcoach':{time:new Date().toISOString(),course:(()=>{try{return localStorage.getItem('gc-course')||'generic'}catch(e){return 'generic'}})(),bay:+($('#s-bay').value||0)||null,
+      hand:o.hand,view:recent?recent.o.view:null,faults:recent?recent.res.faults.map(f=>f.id):[]}};
+  shots.push(rec);store.set('shots',shots);ttCount();
+  $('#tt-out').innerHTML=`<div class="fix"><b>${esc(d.club)} · ${esc(d.carry)} yd</b>${esc(verdict(d,recent&&recent.res,o.hand))}</div>`+(recent?'':'<p class="note">No swing from the last 5 minutes to match it with. Record the swing first, then add its shot.</p>');
+  $('#tt-msg').textContent='';
+  document.dispatchEvent(new CustomEvent('realshot',{detail:d}));
+};
+$('#tt-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(shots,null,2));$('#tt-copy').textContent='Copied'}catch(e){$('#tt-copy').textContent='Copy failed'}setTimeout(()=>$('#tt-copy').textContent='Copy shots as OpenShot JSON',1500)};

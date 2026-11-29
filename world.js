@@ -166,11 +166,11 @@ async function setSite(name){
 let ST={};
 let fly=null,cur='fix';
 function goTo(name,instant){cur=name;const s=ST[name];if(!s)return;
-  const range=name==='fix'||name==='green';ideal.visible=name==='fix';if(trail)trail.visible=range;
-  const hide=name==='green'?['fix','plan']:name==='setup'?['swing']:[name];labels.forEach(l=>{l.visible=!hide.includes(l.userData.tab)});
+  const range=name==='fix'||name==='green'||name==='real';ideal.visible=name==='fix';if(trail)trail.visible=range;
+  const hide=name==='green'?['fix','plan']:name==='setup'||name==='real'?['swing','fix']:[name];labels.forEach(l=>{l.visible=!hide.includes(l.userData.tab)});
   const to={p:new THREE.Vector3(...s.p),t:new THREE.Vector3(...s.t)};
   if(['fix','swing','setup'].includes(name)){to.p.x+=bx;to.t.x+=bx}
-  if(innerWidth<600&&!['fix','focus','setup'].includes(name))to.p.sub(to.t).multiplyScalar(1.5).add(to.t);
+  if(innerWidth<600&&!['fix','focus','setup','real'].includes(name))to.p.sub(to.t).multiplyScalar(1.5).add(to.t);
   if(instant){camera.position.copy(to.p);controls.target.copy(to.t);controls.update();dirty=true;return}
   fly={from:{p:camera.position.clone(),t:controls.target.clone()},to,t0:performance.now(),dur:1500};controls.enabled=false;}
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
@@ -204,8 +204,32 @@ function pathFor(x){const pts=[];
   const e=pts[60],d=e.clone().sub(pts[58]).setY(0).normalize();
   for(let i=1;i<=12;i++){const t=1-Math.pow(1-i/12,2);const p=e.clone().addScaledVector(d,roll*t);pts.push(p.setY(hAt(p.x+bx,p.z)+.07))}
   return {pts,split:61,dur:2600}}
+// a measured shot (Toptracer numbers): yards/feet in, metres out; +x is right of the target line
+let realTag=null;
+function realPath(d){const yd=.9144,ft=.3048,C=(d.carry||0)*yd,T=Math.max(C,(d.total||d.carry||0)*yd),Hh=Math.max(1,(d.height||C*.12/ft)*ft),
+  off=(d.offline||0)*yd,cv=(d.curve||0)*yd,st=off-cv,pts=[];
+  for(let i=0;i<=60;i++){const t=i/60,u=Math.pow(t,1.3);pts.push(V(st*t+cv*t*t,4*u*(1-u)+.07,-C*t))}
+  // rescale height so the peak matches the measured apex
+  let mx=0;pts.forEach(p=>mx=Math.max(mx,p.y));pts.forEach((p,i)=>{p.y=(p.y-.07)*(Hh/(mx-.07||1))+.07+hAt(p.x+bx,p.z)*(i/60)**2});
+  const e=pts[60],dir=e.clone().sub(pts[57]).setY(0).normalize(),roll=T-C;
+  for(let i=1;i<=12;i++){const t=1-Math.pow(1-i/12,2),p=e.clone().addScaledVector(dir,roll*t);pts.push(p.setY(hAt(p.x+bx,p.z)+.07))}
+  return {pts,split:61,dur:3000}}
+function playReal(d){
+  if(!site)return;if(trail){trail.removeFromParent();trail.geometry.dispose()}
+  const {pts,split,dur}=realPath(d);
+  const segs=pts.length-1;trail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),segs,.35,6),new THREE.MeshBasicMaterial({color:'#ffd34d'}));trail.geometry.setDrawRange(0,0);rig.add(trail);
+  if(realTag){realTag.removeFromParent();realTag=null}
+  const land=pts[pts.length-1];
+  realTag=tag(`${d.carry} yd carry${d.offline?` · ${Math.abs(d.offline)} yd ${d.offline>0?'right':'left'}`:''}`,land.clone().setY(land.y+6),rig,5,'rgba(120,90,0,.92)');
+  shot={pts,split,dur,t0:performance.now()+500,green:false,perSeg:36};
+  if(innerWidth<=860){$('#panel').classList.add('min');setTimeout(layout,420)}
+  if(focused)clearFocus();rep.group.visible=false;$('#replaybar').hidden=true;
+  ST.real={p:[bx+(d.offline>0?-14:14),24,-4],t:[bx+land.x*.55,0,land.z*.62]};goTo('real');
+  setTimeout(()=>{rep.group.visible=true},dur+2500);
+}
+document.addEventListener('realshot',e=>playReal(e.detail));
 function playShot(x){
-  if(!site)return;
+  if(!site)return;if(realTag){realTag.removeFromParent();realTag=null}
   if(trail){trail.removeFromParent();trail.geometry.dispose()}
   const {pts,split,dur}=pathFor(x);
   trail=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),trailMat);trail.geometry.setDrawRange(0,1);(x.m==='green'?scene:rig).add(trail);
@@ -216,7 +240,7 @@ function stepShot(now){const s=shot,k=Math.min(1,Math.max(0,(now-s.t0)/s.dur));
   // spend 75% of the time in the air, 25% rolling
   const f=k<.75?(k/.75)*(s.split-1):(s.split-1)+((k-.75)/.25)*(s.pts.length-s.split);
   const i=Math.min(s.pts.length-1,Math.floor(f)),fr=f-i,a=s.pts[i],b=s.pts[Math.min(i+1,s.pts.length-1)];
-  ball.position.lerpVectors(a,b,fr);if(s.green)ball.position.x-=bx;trail.geometry.setDrawRange(0,i+2);
+  ball.position.lerpVectors(a,b,fr);if(s.green)ball.position.x-=bx;trail.geometry.setDrawRange(0,s.perSeg?(i+1)*s.perSeg:i+2);
   if(k>=1){shot=null;setTimeout(()=>{ball.position.set(0,.07,0);dirty=true},1800)}}
 
 // ---------- 3D swing replay ----------

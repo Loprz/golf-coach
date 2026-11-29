@@ -18,3 +18,7 @@ Pick a course from the menu at the top:
 
 - **Practice range**: the generic range.
 - **Valley Oaks, Visalia**: the real driving range at Valley Oaks Golf Course, built from public-domain data. The ground is USDA NAIP aerial imagery (via USGS The National Map) draped on USGS 3DEP 1 m elevation, with trees detected from the photo. Files are in `sites/valley-oaks/` (`site.json` holds the layout in UTM 11N, `height.bin` a 2 m height grid, `naip.jpg` the photo). The imagery was captured on 2022-06-24, before the 2025 remodel that added 26 covered Toptracer bays (modelled in 3D on the old mat line), and the target flag yardages are placeholders to confirm on site (edit `targets` in `site.json`).
+
+## Toptracer shots
+
+In the hitting bay, "Add your Toptracer shot" takes a screenshot of the bay screen or the Toptracer Range app (read by Claude with your own API key) or typed numbers. The shot plays as the real ball flight from your bay and is compared with the faults the camera saw on your last swing. Shots are stored in the browser in the GSPro OpenConnect shape (which OpenGolfAPI accepts as OpenShot), with `x-toptracer` and `x-golfcoach` extension fields, and can be copied as JSON.

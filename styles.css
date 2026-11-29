@@ -139,3 +139,8 @@ body{overflow:hidden}
 #coachcap span{display:block;font-size:16px;margin-bottom:10px}
 #coachcap .btn.alt{color:#fff;border-color:rgba(255,255,255,.35)}
 @media(max-width:860px){#coachcap{left:8px;right:8px;width:auto;top:auto;bottom:62px}}
+
+.tt{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+.tt summary{font:700 20px "Barlow Condensed",sans-serif;cursor:pointer;min-height:36px}
+.tt .form{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+#tt-out .fix{margin-top:12px}

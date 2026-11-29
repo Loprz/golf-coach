@@ -68,6 +68,23 @@
         </div>
       </div>
       <div id="s-empty"><h2>How it works</h2><ol><li>Pick the camera angle and set the phone up as described.</li><li>Start the camera and step into frame. The skeleton turns green when it can see all of you.</li><li>Swing. It catches each full swing automatically and pulls out address, top, impact and finish.</li><li>You get one priority fix, drills, and which angle to film next.</li></ol></div>
+      <details class="tt" id="tt" open><summary>Add your Toptracer shot</summary>
+        <p class="note">Snap the bay screen or the Toptracer app after a swing. Claude reads the numbers (needs your API key below), or type them in. The real ball flight then plays from your bay, matched to your last swing.</p>
+        <div class="row"><label class="btn alt filebtn">Upload screenshot<input type="file" id="tt-file" accept="image/*"></label><span class="note" id="tt-msg"></span></div>
+        <div class="form" style="margin-top:12px">
+          <label>Club<select id="tt-club"><option>Driver</option><option>3 wood</option><option>5 wood</option><option>Hybrid</option><option>4 iron</option><option>5 iron</option><option>6 iron</option><option selected>7 iron</option><option>8 iron</option><option>9 iron</option><option>PW</option><option>GW</option><option>SW</option><option>LW</option></select></label>
+          <label>Carry (yd)<input id="tt-carry" type="number" inputmode="decimal" step="0.1"></label>
+          <label>Total (yd)<input id="tt-total" type="number" inputmode="decimal" step="0.1"></label>
+          <label>Ball speed (mph)<input id="tt-speed" type="number" inputmode="decimal" step="0.1"></label>
+          <label>Launch angle (°)<input id="tt-launch" type="number" inputmode="decimal" step="0.1"></label>
+          <label>Height (ft)<input id="tt-height" type="number" inputmode="decimal" step="1"></label>
+          <label>Offline (yd, − left / + right)<input id="tt-offline" type="number" inputmode="decimal" step="0.1"></label>
+          <label>Curve (yd, − left / + right)<input id="tt-curve" type="number" inputmode="decimal" step="0.1"></label>
+        </div>
+        <div class="row"><button class="btn" id="tt-save">Save and show the flight</button></div>
+        <div id="tt-out"></div>
+        <div class="row"><span class="note" id="tt-count"></span><button class="btn alt" id="tt-copy">Copy shots as OpenShot JSON</button></div>
+      </details>
       <details class="keybox"><summary>Claude coaching setup (optional)</summary>
         <label style="margin-top:10px">Anthropic API key<input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
         <p class="note">Stored only in this browser and sent only to api.anthropic.com. Use a key with a low spend limit. <button class="linkbtn" id="s-forget">Remove key</button></p>
