@@ -159,7 +159,7 @@ async function buildValleyOaks(){
    add(new THREE.ShapeGeometry(sh),M('#8a8f58'),[0,-.4,0],{rot:[-Math.PI/2,0,0],cast:false,parent:g})}
   const B=meta.bays,pitch=(B.x1-B.x0)/B.n;
   for(let i=0;i<B.n;i++){const x=B.x0+(i+.5)*pitch;add(new THREE.BoxGeometry(pitch-.6,.04,1.8),M('#3a5a40'),[x,.02,B.mat_z],{parent:g,cast:false});
-    add(new THREE.BoxGeometry(.06,1.1,1.6),M('#d9d2c2'),[x+pitch/2,.55,B.mat_z+.6],{parent:g})}
+    add(new THREE.BoxGeometry(.05,.9,1.1),M('#c9c3b5'),[x+pitch/2,.45,B.mat_z+.9],{parent:g})}
   const rz=(B.roof_z[0]+B.roof_z[1])/2,rd=B.roof_z[1]-B.roof_z[0],rl=B.x1-B.x0;
   add(new THREE.BoxGeometry(rl,.2,rd),M('#f2f0ea'),[(B.x0+B.x1)/2,3.9,rz],{parent:g});
   for(let i=0;i<=B.n;i+=2)for(const zz of [B.roof_z[0]+.3,B.roof_z[1]-.3])add(new THREE.CylinderGeometry(.1,.1,3.9,8),M('#3b3b3b'),[B.x0+i*pitch,1.95,zz],{parent:g});
