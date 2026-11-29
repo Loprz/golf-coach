@@ -34,7 +34,9 @@ function stripeTex(a,b,n=8){const c=document.createElement('canvas');c.width=c.h
 const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.85,...o});
 function add(geo,mat,pos,opts={}){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(opts.rot)m.rotation.set(...opts.rot);m.castShadow=opts.cast!==false;m.receiveShadow=true;(opts.parent||scene).add(m);return m}
 const greenMat=M('#9fd27f');
-const ball=add(new THREE.SphereGeometry(.0214*2.2,20,14),M('#ffffff',{roughness:.4}),[0,.07,0]);
+const rig=new THREE.Group();scene.add(rig);let bx=0;
+const ball=add(new THREE.SphereGeometry(.0214*2.2,20,14),M('#ffffff',{roughness:.4}),[0,.07,0],{parent:rig});
+add(new THREE.BoxGeometry(2.5,.05,1.9),M('#2f6e3c'),[0,.025,.4],{parent:rig,cast:false});
 
 // ---------- sites ----------
 // Everything that depends on the place lives in `site` and is rebuilt when the course changes.
@@ -53,7 +55,7 @@ function label(text,pos,tab,big=1){const c=document.createElement('canvas'),x=c.
 
 function bays(g,from,to){
   for(let i=from;i<=to;i++){const x=i*3;
-    add(new THREE.BoxGeometry(2.4,.04,1.8),M(i===0?'#2f6e3c':'#3a5a40'),[x,.02,.4],{parent:g,cast:false});
+    add(new THREE.BoxGeometry(2.4,.04,1.8),M('#3a5a40'),[x,.02,.4],{parent:g,cast:false});
     add(new THREE.CylinderGeometry(.08,.08,3.2,8),M('#e9e4d6'),[x+1.5,1.6,2.4],{parent:g});}
   const L=(to-from+1)*3+4,cx=(from+to)*1.5;
   add(new THREE.BoxGeometry(L,.18,4.4),M('#b8452f'),[cx,3.25,1.2],{parent:g});
@@ -103,7 +105,7 @@ function buildGeneric(){
   const TG=[[-10,-46,5,'50'],[9,-91,7,'100'],[0,-137,9,'150']];
   for(const [x,z,r,t] of TG){add(new THREE.CircleGeometry(r,40),greenMat,[x,.03,z],{rot:[-Math.PI/2,0,0],cast:false,parent:g});
     add(new THREE.RingGeometry(r*.55,r*.6,40),M('#f6f2e4'),[x,.04,z],{rot:[-Math.PI/2,0,0],cast:false,parent:g});flag(g,x,z,3.2);label(t+' yd',V(x,4.4,z),null,1.6)}
-  const S={G:V(26,0,6),SB:V(-20,0,-2),CH:V(-32,0,22),name:'Practice range'};
+  const S={G:V(26,0,6),SB:V(-20,0,-2),CH:V(-32,0,22),name:'Practice range',bayFrom:-5,bayN:11};
   puttingGreen(g,S.G);scoreboard(g,S.SB);clubhouse(g,S.CH);
   let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,list=[];
   for(let i=0;i<170;i++){let x,z;if(i<120){x=(i%2?1:-1)*(42+rnd()*40);z=30-rnd()*250}else{x=-90+rnd()*180;z=-225-rnd()*40}list.push([x,z,.8+rnd()*.7])}
@@ -134,9 +136,9 @@ async function buildValleyOaks(){
   {const xa=N0-Y1+4,xb=N0-Y0-4,za=E0-X1+4,zb=E0-X0-4,sh=new THREE.Shape([[-700,-700],[700,-700],[700,700],[-700,700]].map(p=>new THREE.Vector2(...p)));
    sh.holes.push(new THREE.Path([new THREE.Vector2(xa,-za),new THREE.Vector2(xa,-zb),new THREE.Vector2(xb,-zb),new THREE.Vector2(xb,-za)]));
    add(new THREE.ShapeGeometry(sh),M('#8a8f58'),[0,-.4,0],{rot:[-Math.PI/2,0,0],cast:false,parent:g})}
-  const ml=meta.mat_line;bays(g,Math.round(ml.x_from/3),Math.round(ml.x_to/3));
+  const ml=meta.mat_line;bays(g,Math.round(ml.x_from/3),Math.round(ml.x_to/3));const bayFrom=Math.round(ml.x_from/3),bayN=Math.round(ml.x_to/3)-bayFrom+1;
   for(const [x,z,t] of meta.targets){flag(g,x,z,3.2);label(t+' yd',V(x,hAt(x,z)+4.4,z),null,1.6)}
-  const S={G:V(46,0,14),SB:V(-48,0,4),CH:V(...[meta.clubhouse[0],0,meta.clubhouse[1]]),name:meta.name,meta};
+  const S={G:V(46,0,14),SB:V(-48,0,4),CH:V(...[meta.clubhouse[0],0,meta.clubhouse[1]]),name:meta.name,meta,bayFrom,bayN};
   for(const k of ['G','SB','CH'])S[k].y=hAt(S[k].x,S[k].z);
   puttingGreen(g,S.G,7);scoreboard(g,S.SB);clubhouse(g,S.CH,.9);
   const clear=[S.SB,S.G,S.CH].map(P=>[P.x,P.z]);
@@ -148,10 +150,14 @@ async function setSite(name){
   try{site=name==='valley-oaks'?await buildValleyOaks():buildGeneric()}
   catch(e){console.error(e);site=buildGeneric();name='generic'}
   site.key=name;ST=stations(site);
-  labels=[label('Hitting bay',V(0,4.6,1),'swing'),label('The range',V(0,5,-30),'fix'),
+  const sel=$('#s-bay');let n=Math.ceil(site.bayN/2);try{n=+localStorage.getItem('gc-bay-'+name)||n}catch(e){}
+  n=Math.min(site.bayN,Math.max(1,n));
+  if(sel){sel.innerHTML=Array.from({length:site.bayN},(_,i)=>`<option value="${i+1}">Bay ${i+1}</option>`).join('');sel.value=n}
+  bx=(site.bayFrom+n-1)*3;rig.position.x=bx;
+  labels=[label('Hitting bay',V(bx,4.6,1),'swing'),label('The range',V(0,5,-30),'fix'),
     label('Practice green',V(site.G.x,site.G.y+3.4,site.G.z),'plan'),label('Scoreboard',V(site.SB.x,site.SB.y+7.4,site.SB.z),'round'),
     label('Clubhouse',V(site.CH.x,site.CH.y+9.2,site.CH.z),'log')];
-  labels.forEach(l=>{l.visible=l.userData.tab!==(cur==='green'?'fix':cur)});
+  
   ideal.position.y=0;drawBoard(boardData);
   const cr=$('#credit');if(cr){cr.hidden=name!=='valley-oaks';}
   goTo(cur,true);dirty=true}
@@ -161,9 +167,10 @@ let ST={};
 let fly=null,cur='fix';
 function goTo(name,instant){cur=name;const s=ST[name];if(!s)return;
   const range=name==='fix'||name==='green';ideal.visible=name==='fix';if(trail)trail.visible=range;
-  labels.forEach(l=>{l.visible=l.userData.tab!==(name==='green'?'fix':name)});
+  const hide=name==='green'?['fix','plan']:name==='setup'?['swing']:[name];labels.forEach(l=>{l.visible=!hide.includes(l.userData.tab)});
   const to={p:new THREE.Vector3(...s.p),t:new THREE.Vector3(...s.t)};
-  if(innerWidth<600&&name!=='fix')to.p.sub(to.t).multiplyScalar(1.5).add(to.t);
+  if(['fix','swing','setup'].includes(name)){to.p.x+=bx;to.t.x+=bx}
+  if(innerWidth<600&&!['fix','focus','setup'].includes(name))to.p.sub(to.t).multiplyScalar(1.5).add(to.t);
   if(instant){camera.position.copy(to.p);controls.target.copy(to.t);controls.update();dirty=true;return}
   fly={from:{p:camera.position.clone(),t:controls.target.clone()},to,t0:performance.now(),dur:1500};controls.enabled=false;}
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
@@ -174,6 +181,7 @@ function layout(){const W=innerWidth,H=innerHeight;renderer.setSize(W,H,false);c
   const dx=desk?Math.max(0,W-p.left)/2:0,dy=desk?0:Math.max(0,H-p.top)/2;
   camera.setViewOffset(W,H,dx,dy,W,H);camera.updateProjectionMatrix();dirty=true}
 addEventListener('resize',layout);new ResizeObserver(layout).observe($('#panel'));
+$('#panel').addEventListener('transitionend',layout);
 
 // ---------- ball flights ----------
 const FLIGHT={slice:[-2,32,150,26,8],hook:[2,-32,150,26,8],push:[9,0,140,26,6],pull:[-9,0,140,26,6],shank:[55,4,35,3,10],
@@ -184,7 +192,7 @@ const GREEN={chip:{s:[-8,0,4],l:[-5,0,1.5],e:[-3.4,0,.2],h:1.2},skull:{s:[-8,0,4
 const trailMat=new THREE.LineBasicMaterial({color:'#ff5a3c'});
 let trail=null,shot=null;
 const ideal=new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({length:40},(_,i)=>{const t=i/39;return new THREE.Vector3(0,4*28*t*(1-t)+.07,-137*t)})),new THREE.LineDashedMaterial({color:'#ffffff',dashSize:2,gapSize:1.5,transparent:true,opacity:.7}));
-ideal.computeLineDistances();scene.add(ideal);
+ideal.computeLineDistances();rig.add(ideal);
 function pathFor(x){const pts=[];
   if(x.m==='green'){const g=GREEN[x.k],o=site.G,y0=o.y+.05,S=V(...g.s).add(o),Lp=V(...g.l).add(o),E=V(...g.e).add(o);
     if(g.h>0)for(let i=0;i<=30;i++){const t=i/30;pts.push(S.clone().lerp(Lp,t).setY(y0+4*g.h*t*(1-t)))}
@@ -192,41 +200,49 @@ function pathFor(x){const pts=[];
     const n=pts.length;for(let i=1;i<=30;i++){const t=1-Math.pow(1-i/30,2);const p=Lp.clone().lerp(E,t);if(x.k==='short')p.x+=Math.sin(t*Math.PI)*.12;pts.push(p.setY(y0))}
     return {pts,split:n,dur:x.k==='lag'?2600:1800}}
   const [dir,curve,dist,peak,roll]=FLIGHT[x.id]||[0,0,150,26,8],a=dir*Math.PI/180;
-  for(let i=0;i<=60;i++){const t=i/60,px=Math.tan(a)*dist*t+curve*t*t,pz=-dist*t;pts.push(V(px,4*peak*t*(1-t)+.07+hAt(px,pz)*t*t,pz))}
+  for(let i=0;i<=60;i++){const t=i/60,px=Math.tan(a)*dist*t+curve*t*t,pz=-dist*t;pts.push(V(px,4*peak*t*(1-t)+.07+hAt(px+bx,pz)*t*t,pz))}
   const e=pts[60],d=e.clone().sub(pts[58]).setY(0).normalize();
-  for(let i=1;i<=12;i++){const t=1-Math.pow(1-i/12,2);const p=e.clone().addScaledVector(d,roll*t);pts.push(p.setY(hAt(p.x,p.z)+.07))}
+  for(let i=1;i<=12;i++){const t=1-Math.pow(1-i/12,2);const p=e.clone().addScaledVector(d,roll*t);pts.push(p.setY(hAt(p.x+bx,p.z)+.07))}
   return {pts,split:61,dur:2600}}
 function playShot(x){
   if(!site)return;
-  if(trail){scene.remove(trail);trail.geometry.dispose()}
+  if(trail){trail.removeFromParent();trail.geometry.dispose()}
   const {pts,split,dur}=pathFor(x);
-  trail=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),trailMat);trail.geometry.setDrawRange(0,1);scene.add(trail);
-  shot={pts,split,dur,t0:performance.now()+300};
+  trail=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),trailMat);trail.geometry.setDrawRange(0,1);(x.m==='green'?scene:rig).add(trail);
+  shot={pts,split,dur,t0:performance.now()+300,green:x.m==='green'};
   if(cur==='fix'||cur==='green')goTo(x.m==='green'?'green':'fix');
 }
 function stepShot(now){const s=shot,k=Math.min(1,Math.max(0,(now-s.t0)/s.dur));
   // spend 75% of the time in the air, 25% rolling
   const f=k<.75?(k/.75)*(s.split-1):(s.split-1)+((k-.75)/.25)*(s.pts.length-s.split);
   const i=Math.min(s.pts.length-1,Math.floor(f)),fr=f-i,a=s.pts[i],b=s.pts[Math.min(i+1,s.pts.length-1)];
-  ball.position.lerpVectors(a,b,fr);trail.geometry.setDrawRange(0,i+2);
+  ball.position.lerpVectors(a,b,fr);if(s.green)ball.position.x-=bx;trail.geometry.setDrawRange(0,i+2);
   if(k>=1){shot=null;setTimeout(()=>{ball.position.set(0,.07,0);dirty=true},1800)}}
 
 // ---------- 3D swing replay ----------
 const rep={group:new THREE.Group(),frames:null,t:0,playing:false,speed:.5,dur:0,joints:[],bones:[],ghost:null};
-scene.add(rep.group);
+rig.add(rep.group);
 const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32]];
 const JOINTS=[0,11,12,13,14,15,16,23,24,25,26,27,28];
 function makeSkeleton(color,opacity){
-  const mat=new THREE.MeshStandardMaterial({color,roughness:.5,transparent:opacity<1,opacity,depthWrite:opacity===1});
+  const mat=new THREE.MeshStandardMaterial({color,roughness:.5,transparent:opacity<1,opacity,depthWrite:opacity===1,side:THREE.DoubleSide});
   const g=new THREE.Group(),j={},b=[];
-  for(const i of JOINTS){const m=new THREE.Mesh(new THREE.SphereGeometry(i===0?.1:.04,14,10),mat);m.castShadow=opacity===1;g.add(m);j[i]=m}
-  for(const pr of BONES){const m=new THREE.Mesh(new THREE.CylinderGeometry(.028,.028,1,8),mat);m.castShadow=opacity===1;g.add(m);b.push([pr,m])}
-  return {g,j,b}}
+  for(const i of JOINTS){const m=new THREE.Mesh(new THREE.SphereGeometry(i===0?.1:.045,14,10),mat);m.castShadow=opacity===1;g.add(m);j[i]=m;m.userData.base=mat}
+  for(const pr of BONES){const thick=(pr[0]===11&&pr[1]===12)||(pr[0]===23&&pr[1]===24)?.035:pr[0]>=23?.05:.035;
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(thick,thick*.85,1,10),mat);m.castShadow=opacity===1;g.add(m);b.push([pr,m])}
+  // torso: a quad between shoulders and hips so it reads as a body
+  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(12),3));tg.setIndex([0,1,2,0,2,3]);
+  const torso=new THREE.Mesh(tg,mat);torso.castShadow=opacity===1;g.add(torso);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,1,8),mat);g.add(neck);
+  return {g,j,b,torso,neck,mat}}
 const UP=new THREE.Vector3(0,1,0),tmp=new THREE.Vector3();
 function pose(sk,P){for(const i of JOINTS)sk.j[i].position.copy(P[i]);
-  for(const [[a,c],m] of sk.b){tmp.subVectors(P[c],P[a]);const L=tmp.length()||.001;m.position.copy(P[a]).addScaledVector(tmp,.5);m.scale.set(1,L,1);m.quaternion.setFromUnitVectors(UP,tmp.divideScalar(L))}}
+  for(const [[a,c],m] of sk.b){tmp.subVectors(P[c],P[a]);const L=tmp.length()||.001;m.position.copy(P[a]).addScaledVector(tmp,.5);m.scale.set(1,L,1);m.quaternion.setFromUnitVectors(UP,tmp.divideScalar(L))}
+  const a=sk.torso.geometry.attributes.position;[11,12,24,23].forEach((k,i)=>a.setXYZ(i,P[k].x,P[k].y,P[k].z));a.needsUpdate=true;sk.torso.geometry.computeVertexNormals();sk.torso.geometry.computeBoundingSphere();
+  const sh=P[11].clone().add(P[12]).multiplyScalar(.5);tmp.subVectors(P[0],sh);const L=tmp.length()*.6||.001;sk.neck.position.copy(sh).addScaledVector(tmp,.3);sk.neck.scale.set(1,L,1);sk.neck.quaternion.setFromUnitVectors(UP,tmp.normalize())}
 const live=makeSkeleton('#7CFC9A',1);
 function setReplay(d){
+  if(guide.visible)showGuide(false);
   rep.group.clear();const F=d.frames.filter(f=>f.wl);if(F.length<5)return;
   // MediaPipe world coords: metres, origin at the hips, y down -> three.js y up
   let raw=F.map(f=>f.wl.map(p=>new THREE.Vector3(p.x,-p.y,-p.z)));
@@ -239,6 +255,7 @@ function setReplay(d){
   if(hands(A).x<hips(A).x)raw.forEach(fr=>fr.forEach(p=>{p.x=-p.x}));
   const footY=Math.min(...[27,28,29,30,31,32].map(i=>A[i].y)),hA=hands(A),off=new THREE.Vector3(-.55-hA.x,-footY,-.05-hA.z);
   raw.forEach(fr=>fr.forEach(p=>p.add(off)));
+  clearFocus();rep.faults=d.faults||[];rep.hand=d.hand;rep.loops=0;
   rep.frames=raw;rep.times=F.map(f=>f.t-F[0].t);rep.dur=rep.times[rep.times.length-1]||1;rep.ph=ph;
   // ghost at address, live skeleton, hand path, swing plane
   const ghost=makeSkeleton('#ffffff',.25);pose(ghost,raw[ph.address]);rep.group.add(ghost.g);rep.group.add(live.g);
@@ -257,13 +274,106 @@ function setReplay(d){
 function showFrame(){if(!rep.frames)return;let i=0;while(i<rep.times.length-1&&rep.times[i+1]<=rep.t)i++;
   const j=Math.min(i+1,rep.frames.length-1),span=(rep.times[j]-rep.times[i])||1,f=Math.min(1,Math.max(0,(rep.t-rep.times[i])/span));
   pose(live,rep.frames[i].map((p,k)=>p.clone().lerp(rep.frames[j][k],f)));$('#rb-scrub').value=Math.round(rep.t);dirty=true}
-$('#rb-play').onclick=()=>{rep.playing=!rep.playing;$('#rb-play').textContent=rep.playing?'Pause':'Play'};
+$('#rb-play').onclick=()=>{if(focused){clearFocus();goTo('swing')}rep.playing=!rep.playing;$('#rb-play').textContent=rep.playing?'Pause':'Play'};
 $('#rb-speed').onchange=e=>{rep.speed=+e.target.value};
 $('#rb-scrub').oninput=e=>{rep.playing=false;$('#rb-play').textContent='Play';rep.t=+e.target.value;showFrame()};
 $('#rb-marks').onclick=e=>{const b=e.target.closest('button');if(!b)return;rep.playing=false;$('#rb-play').textContent='Play';rep.t=+b.dataset.t;showFrame()};
 
+// ---------- camera setup guide (where to put the phone) ----------
+const guide=new THREE.Group();guide.visible=false;rig.add(guide);
+function tag(text,pos,parent,sc=.7,bg='rgba(16,48,31,.9)'){const c=document.createElement('canvas'),x=c.getContext('2d');x.font='600 56px Barlow,sans-serif';
+  const w=Math.ceil(x.measureText(text).width)+56;c.width=w;c.height=92;x.font='600 56px Barlow,sans-serif';
+  x.fillStyle=bg;x.beginPath();x.roundRect(0,6,w,80,40);x.fill();x.fillStyle='#fff';x.textBaseline='middle';x.fillText(text,28,48);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));sp.renderOrder=12;sp.position.copy(pos);sp.scale.set(sc*w/92,sc,1);parent.add(sp);return sp}
+function dashed(a,b,color,parent){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineDashedMaterial({color,dashSize:.12,gapSize:.08}));l.computeLineDistances();parent.add(l);return l}
+// a right-handed golfer at address, facing +x, ball at the origin, target toward -z
+const ADDR={0:[-.5,1.6,0],11:[-.62,1.38,-.2],12:[-.62,1.38,.2],13:[-.55,1.02,-.13],14:[-.55,1.02,.12],15:[-.46,.74,-.05],16:[-.46,.74,-.03],
+  23:[-.92,.92,-.15],24:[-.92,.92,.15],25:[-.8,.48,-.22],26:[-.8,.48,.22],27:[-.85,.06,-.25],28:[-.85,.06,.25],31:[-.7,.03,-.27],32:[-.7,.03,.27]};
+function buildGuide(view,hand){
+  guide.clear();const mir=hand==='left'?-1:1,P=k=>V(ADDR[k][0]*mir,ADDR[k][1],ADDR[k][2]);
+  const pts=[];for(let i=0;i<33;i++)pts.push(ADDR[i]?P(i):V(0,0,0));
+  const sk=makeSkeleton('#ffffff',.6);pose(sk,pts);guide.add(sk.g);
+  const club=new THREE.Line(new THREE.BufferGeometry().setFromPoints([P(15),V(0,.03,0)]),new THREE.LineBasicMaterial({color:'#dddddd'}));guide.add(club);
+  // where the phone goes
+  const H=1.0,center=V(-.68*mir,1.0,0);
+  const phone=view==='face'?V(2.3*mir,H,0):V(-.45*mir,H,3.05);
+  const look=view==='face'?center:V(-.45*mir,.95,-4);
+  const f=look.clone().sub(phone).normalize(),r=new THREE.Vector3().crossVectors(f,V(0,1,0)).normalize(),u=new THREE.Vector3().crossVectors(r,f);
+  // tripod
+  const legM=M('#2b2b2b');for(let i=0;i<3;i++){const a=i*2.094+.5,foot=V(phone.x+Math.cos(a)*.32,0,phone.z+Math.sin(a)*.32),top=V(phone.x,H-.1,phone.z),d=top.clone().sub(foot);
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,d.length(),6),legM);m.position.copy(foot).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());m.castShadow=true;guide.add(m)}
+  const ph=new THREE.Mesh(new THREE.BoxGeometry(.078,.16,.009),M('#111111',{roughness:.3}));ph.position.copy(phone);
+  ph.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r,u,f.clone().negate()));ph.castShadow=true;guide.add(ph);
+  const lens=new THREE.Mesh(new THREE.CircleGeometry(.012,16),M('#4db8ff',{emissive:'#4db8ff',emissiveIntensity:.8}));lens.position.copy(phone).addScaledVector(f,.006).addScaledVector(u,.06);lens.quaternion.copy(ph.quaternion);lens.rotateY(Math.PI);guide.add(lens);
+  // what the phone sees: a portrait frame around the whole golfer and club
+  const dist=phone.distanceTo(look.clone().lerp(center,view==='face'?1:0)),fc=view==='face'?center:phone.clone().addScaledVector(f,3.05),fw=1.55,fh=2.6;
+  const C=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>fc.clone().addScaledVector(r,a*fw/2).addScaledVector(u,b*fh/2));
+  const fm=new THREE.LineBasicMaterial({color:'#4db8ff',transparent:true,opacity:.9});
+  guide.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(C),fm));
+  for(const c of C)guide.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([phone,c]),new THREE.LineBasicMaterial({color:'#4db8ff',transparent:true,opacity:.45})));
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(fw,fh),new THREE.MeshBasicMaterial({color:'#4db8ff',transparent:true,opacity:.08,side:THREE.DoubleSide,depthWrite:false}));
+  pl.position.copy(fc);pl.quaternion.copy(ph.quaternion);guide.add(pl);
+  // distance and height markers
+  const feet=V(-.85*mir,.02,0),base=V(phone.x,.02,phone.z);
+  dashed(base,view==='face'?feet:V(-.45*mir,.02,0),'#ffd34d',guide);
+  tag('≈ 10 ft (3 m)',base.clone().lerp(view==='face'?feet:V(-.45*mir,0,0),.5).setY(.35),guide,.15,'rgba(120,90,0,.9)');
+  dashed(V(phone.x+.05,0,phone.z),V(phone.x+.05,H,phone.z),'#ffd34d',guide);
+  tag('Lens at hand height ≈ 3 ft (1 m)',V(phone.x,H+.22,phone.z),guide,.14,'rgba(120,90,0,.9)');
+  tag(view==='face'?'Face-on: square to your chest':'Down-the-line: behind your hands',V(phone.x,H+.45,phone.z),guide,.17);
+  tag('Whole body + club in frame',fc.clone().addScaledVector(u,fh/2+.18),guide,.14,'rgba(20,90,140,.9)');
+  tag('Ball',V(0,.2,0),guide,.11);
+  if(view==='dtl'){dashed(V(-.45*mir,.03,4),V(-.45*mir,.03,-6),'#ffffff',guide);tag('Target line',V(-.45*mir,.25,-2.2),guide,.13)}
+  // camera view that shows golfer and phone together
+  ST.setup=view==='face'?{p:[.9*mir,2.3,-4.6],t:[.7*mir,.9,0]}:{p:[3.3*mir,2.4,-3.4],t:[-.3*mir,.9,1.3]};
+  dirty=true}
+function showGuide(on){
+  if(on){buildGuide($('#s-view').value,$('#s-hand').value);guide.visible=true;rep.group.visible=false;$('#replaybar').hidden=true;goTo('setup')}
+  else{guide.visible=false;rep.group.visible=true;if(cur==='setup')goTo('swing');if(rep.frames&&cur==='swing')$('#replaybar').hidden=false}
+  const b=$('#s-guidebtn');if(b)b.textContent=on?'Hide camera setup':'Show me where to put the phone';dirty=true}
+document.addEventListener('camguide',()=>showGuide(!guide.visible));
+for(const id of ['#s-view','#s-hand'])$(id).addEventListener('change',()=>{if(guide.visible){buildGuide($('#s-view').value,$('#s-hand').value);goTo('setup')}});
+
+
+// ---------- coach focus: zoom to the fault on your avatar ----------
+// where = which view shows it best: 'face' looks from in front (+x), 'dtl' from behind the hands (+z)
+const FOCUS={sway:{ph:'top',j:[0],arrow:0,where:'face'},lift:{ph:'impact',j:[0],arrow:0,where:'face'},lunge:{ph:'impact',j:[0],arrow:0,where:'dtl'},
+  hangback:{ph:'impact',j:[23,24],arrow:'hip',where:'face'},finish:{ph:'finish',j:[23,24,27,28],arrow:'hip',where:'face'},
+  turn:{ph:'top',j:[11,12],where:'face'},arm:{ph:'top',j:'leadArm',where:'face'},ee:{ph:'impact',j:[23,24],arrow:'hip',wall:true,where:'dtl'},
+  posture:{ph:'impact',j:[0,11,12,23,24],wall:true,where:'dtl'},ott:{ph:'mid',j:[15,16],path:true,where:'dtl'},stuck:{ph:'mid',j:[15,16],path:true,where:'dtl'}};
+const hiMat=new THREE.MeshStandardMaterial({color:'#ff3b2f',emissive:'#ff3b2f',emissiveIntensity:.6,roughness:.4});
+const focusG=new THREE.Group();rig.add(focusG);let focused=null;
+function clearFocus(){focusG.clear();for(const i of JOINTS){const m=live.j[i];m.material=m.userData.base;m.scale.setScalar(1)}focused=null;$('#coachcap').hidden=true;dirty=true}
+function mid(P,ks){const v=V(0,0,0);ks.forEach(k=>v.add(P[k]));return v.multiplyScalar(1/ks.length)}
+function focusFault(f){
+  if(!rep.frames||!f)return;clearFocus();const cfg=FOCUS[f.id];if(!cfg)return;focused=f;
+  rep.playing=false;$('#rb-play').textContent='Play';
+  const ph=rep.ph,idx=cfg.ph==='mid'?Math.round((ph.top+ph.impact)/2):ph[cfg.ph];rep.t=rep.times[idx];showFrame();
+  const P=rep.frames[idx],A=rep.frames[ph.address],lead=rep.hand==='left'?[12,14,16]:[11,13,15];
+  const js=cfg.j==='leadArm'?lead:cfg.j;
+  for(const i of js){const m=live.j[i];m.material=hiMat;m.scale.setScalar(1.7)}
+  const c=mid(P,js),c0=mid(A,js);
+  if(cfg.arrow!==undefined){const d=c.clone().sub(c0);d.y=cfg.where==='face'&&f.id!=='lift'?0:d.y;const L=d.length();
+    if(L>.02)focusG.add(new THREE.ArrowHelper(d.clone().normalize(),c0,L,0xffd34d,Math.min(.12,L*.5),Math.min(.07,L*.3)));
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(js.includes(0)?.13:.09,.008,8,32),new THREE.MeshBasicMaterial({color:'#ffd34d'}));ring.position.copy(c0);ring.lookAt(c0.clone().add(cfg.where==='face'?V(1,0,0):V(0,0,1)));focusG.add(ring)}
+  if(cfg.wall){const hb=mid(A,[23,24]),back=hb.x-.12;const w=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.3),new THREE.MeshBasicMaterial({color:'#ffd34d',transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}));
+    w.position.set(back,.85,hb.z);w.rotation.y=Math.PI/2;focusG.add(w);
+    const e=new THREE.LineSegments(new THREE.EdgesGeometry(w.geometry),new THREE.LineBasicMaterial({color:'#ffd34d'}));e.position.copy(w.position);e.rotation.copy(w.rotation);focusG.add(e)}
+  if(cfg.path){const hp=i=>rep.frames[i][15].clone().add(rep.frames[i][16]).multiplyScalar(.5);
+    const back=[],down=[];for(let i=ph.address;i<=ph.top;i++)back.push(hp(i));for(let i=ph.top;i<=ph.impact;i++)down.push(hp(i));
+    const tube=(pts,col)=>pts.length>1&&focusG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),48,.012,6),new THREE.MeshBasicMaterial({color:col})));
+    tube(back,'#ffffff');tube(down,'#ff3b2f')}
+  // fly in close to the body part
+  const off=cfg.where==='face'?V(2.7,.35,-.5):V(.6,.45,2.9);
+  const wc=c.clone().add(rig.position);ST.focus={p:wc.clone().add(off).toArray(),t:wc.toArray()};goTo('focus');
+  const cap=$('#coachcap');cap.querySelector('b').textContent=f.title;cap.querySelector('span').textContent=f.fix;
+  cap.querySelector('i').textContent={address:'At address',top:'At the top',impact:'At impact',finish:'At the finish',mid:'Halfway down'}[cfg.ph]+(cfg.arrow!==undefined?' · yellow ring = where it started, arrow = how far it moved':cfg.wall?' · yellow wall = where your hips started':cfg.path?' · white = backswing path, red = downswing path':'');
+  cap.hidden=false;if(innerWidth<=860){$('#panel').classList.add('min');setTimeout(layout,420)}dirty=true}
+document.addEventListener('coachfocus',e=>{const f=(rep.faults||[]).find(x=>x.id===e.detail);if(f)focusFault(f)});
+$('#cc-replay').onclick=()=>{clearFocus();rep.t=rep.times[rep.ph.address];rep.playing=true;$('#rb-play').textContent='Pause';goTo('swing')};
+$('#cc-close').onclick=()=>{clearFocus();goTo('swing')};
 // ---------- wiring ----------
-document.addEventListener('tab',e=>{goTo(e.detail);$('#replaybar').hidden=!(e.detail==='swing'&&rep.frames)});
+document.addEventListener('tab',e=>{if(focused)clearFocus();if(guide.visible&&e.detail!=='swing'){guide.visible=false;rep.group.visible=true;const b=$('#s-guidebtn');if(b)b.textContent='Show me where to put the phone'}goTo(e.detail);$('#replaybar').hidden=!(e.detail==='swing'&&rep.frames)});
 document.addEventListener('miss',e=>{if(cur==='fix'||cur==='green')playShot(e.detail);else shotQueued=e.detail});
 let shotQueued=null;
 document.addEventListener('round',e=>drawBoard(e.detail));
@@ -279,7 +389,7 @@ function frame(now){
   if(fly){const k=Math.min(1,(now-fly.t0)/fly.dur),e=ease(k);camera.position.lerpVectors(fly.from.p,fly.to.p,e);controls.target.lerpVectors(fly.from.t,fly.to.t,e);
     if(k>=1){fly=null;controls.enabled=true;if(shotQueued&&cur==='fix'){const s=shotQueued;shotQueued=null;playShot(s)}}dirty=true}
   if(shot){stepShot(now);dirty=true}
-  if(rep.playing&&rep.frames){rep.t+=16.7*rep.speed;const end=rep.times[rep.ph.finish]+400;if(rep.t>end)rep.t=rep.times[rep.ph.address];showFrame()}
+  if(rep.playing&&rep.frames){rep.t+=16.7*rep.speed;const end=rep.times[rep.ph.finish]+400;if(rep.t>end){rep.t=rep.times[rep.ph.address];rep.loops++;const main=(rep.faults||[]).find(f=>!f.minor);if(rep.loops===1&&main&&FOCUS[main.id]&&cur==='swing'){focusFault(main);return}}showFrame()}
   if(controls.update())dirty=true;
   if(dirty){renderer.render(scene,camera);dirty=false}
 }
@@ -294,3 +404,6 @@ setSite(course).then(()=>{
   if(window.GC&&window.GC.round)window.GC.round();
   if(window.GC){const m=window.GC.M.find(x=>x.id===window.GC.store.get('miss','slice'));if(m&&cur==='fix')playShot(m)}
 });
+
+{const sel=$('#s-bay');if(sel)sel.addEventListener('change',()=>{if(!site)return;const n=+sel.value;try{localStorage.setItem('gc-bay-'+site.key,n)}catch(e){}
+  bx=(site.bayFrom+n-1)*3;rig.position.x=bx;labels[0].position.x=bx;goTo(cur==='fix'||cur==='setup'?cur:'swing');dirty=true})}

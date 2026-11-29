@@ -131,3 +131,11 @@ body{overflow:hidden}
 #credit{position:fixed;z-index:1;left:12px;bottom:8px;margin:0;max-width:min(520px,calc(100vw - min(500px,44vw) - 48px));font-size:12px;color:#fff;background:rgba(10,31,23,.6);padding:4px 8px;border-radius:6px}
 #credit[hidden]{display:none}
 @media(max-width:860px){#credit{display:none}#course{margin-left:8px}}
+
+#coachcap{position:fixed;z-index:3;left:12px;bottom:64px;width:min(440px,calc(100vw - min(500px,44vw) - 48px));padding:14px 16px;border-radius:14px;background:rgba(10,31,23,.88);backdrop-filter:blur(8px);color:#fff;border-left:4px solid #ff3b2f}
+#coachcap[hidden]{display:none}
+#coachcap i{display:block;font-style:normal;font-size:13px;color:#ffd34d;margin-bottom:4px}
+#coachcap b{display:block;font:700 24px "Barlow Condensed",sans-serif;margin-bottom:4px}
+#coachcap span{display:block;font-size:16px;margin-bottom:10px}
+#coachcap .btn.alt{color:#fff;border-color:rgba(255,255,255,.35)}
+@media(max-width:860px){#coachcap{left:8px;right:8px;width:auto;top:auto;bottom:62px}}

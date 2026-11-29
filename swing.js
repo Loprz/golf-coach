@@ -124,7 +124,7 @@ function finish(frames,k,src){
   drawKeys(frames,res,k,o);report(res,o);
   if($('#s-voice').checked)speak(res);
   $('#s-results').hidden=false;
-  document.dispatchEvent(new CustomEvent('swing3d',{detail:{frames,ph:res.ph,hand:o.hand}}));
+  document.dispatchEvent(new CustomEvent('swing3d',{detail:{frames,ph:res.ph,hand:o.hand,faults:res.faults}}));
 }
 function drawKeys(frames,res,k,o){
   const S=side(o.hand),ph=res.ph,A=frames[ph.address].lm,path=frames.slice(ph.address,ph.finish+1).map(f=>points(f.lm).hands);
@@ -152,11 +152,13 @@ function report(res,o){
    (res.warn?`<p class="note">${esc(res.warn)}</p>`:'')+
    (main?`<h2>${esc(main.title)}</h2><p>${esc(main.why)}</p><div class="fix"><b>Your one fix</b>${esc(main.fix)}</div>`
         :`<h2>No big faults found from this angle</h2><p>Nice. Check the other angle to be sure.</p>`)+
-   (res.faults.length>1?`<div class="lab">Also noticed</div><ul>${res.faults.filter(f=>f!==main).map(f=>`<li>${esc(f.title)}</li>`).join('')}</ul>`:'')+
+   (res.faults.length>1?`<div class="lab">Also noticed (tap to see it in 3D)</div><ul>${res.faults.filter(f=>f!==main).map(f=>`<li><button class="linkbtn" data-focus="${esc(f.id)}">${esc(f.title)}</button></li>`).join('')}</ul>`:'')+
    (res.good.length?`<div class="lab">Looking good</div><ul>${res.good.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>`:'')+
    `<div class="fix"><b>Next camera angle: ${res.next.view==='dtl'?'down-the-line':'face-on'}</b>${esc(res.next.why)}</div>`+
-   `<div class="row">${drill?`<button class="btn" id="s-drills">Drills for this</button>`:''}<button class="btn alt" id="s-switch">Switch to ${res.next.view==='dtl'?'down-the-line':'face-on'}</button><button class="btn alt" id="s-log">Log this swing</button></div>`+
+   `<div class="row">${main?`<button class="btn" id="s-show3d">Show me on my swing</button>`:''}${drill?`<button class="btn alt" id="s-drills">Drills for this</button>`:''}<button class="btn alt" id="s-switch">Switch to ${res.next.view==='dtl'?'down-the-line':'face-on'}</button><button class="btn alt" id="s-log">Log this swing</button></div>`+
    `<details style="margin-top:14px"><summary>Measurements</summary><table class="m">${Object.entries(res.m).map(([k,v])=>`<tr><td>${esc(NICE[k]||k)}</td><td>${esc(v)}</td></tr>`).join('')}</table><p class="note">Distances are in torso-lengths (shoulders to hips). Measured in 2D from one camera, so treat them as estimates.</p></details>`;
+  if(main)$('#s-show3d').onclick=()=>document.dispatchEvent(new CustomEvent('coachfocus',{detail:main.id}));
+  $('#s-report').querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>document.dispatchEvent(new CustomEvent('coachfocus',{detail:b.dataset.focus})));
   if(drill)$('#s-drills').onclick=()=>{GC.show(drill.id);GC.tab('fix')};
   $('#s-switch').onclick=()=>{$('#s-view').value=res.next.view;store.set('s-view',res.next.view);guide();status(`Switched to ${res.next.view==='dtl'?'down-the-line':'face-on'}. Move the phone, then swing.`)};
   $('#s-log').onclick=()=>{GC.addLog(main?main.miss:'general',`Swing check (${o.view==='face'?'face-on':'down-the-line'}): ${main?main.title:'no big faults'}.`);$('#s-log').textContent='Logged'};

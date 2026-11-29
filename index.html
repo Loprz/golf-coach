@@ -22,6 +22,7 @@
   </nav>
 </header>
 <p id="credit" hidden>Valley Oaks: USDA NAIP imagery (June 2022, before the 2025 range remodel) and USGS 3DEP elevation, both public domain. The 26 covered bays are modelled; target flags are approximate.</p>
+<div id="coachcap" hidden><i></i><b></b><span></span><div class="rb-row"><button class="btn" id="cc-replay">Replay swing</button><button class="btn alt" id="cc-close">Close</button></div></div>
 <div id="replaybar" hidden>
   <div class="rb-row"><button class="btn" id="rb-play">Pause</button><select id="rb-speed" aria-label="Replay speed"><option value="0.25">¼ speed</option><option value="0.5" selected>½ speed</option><option value="1">Real time</option></select><input type="range" id="rb-scrub" min="0" max="1000" value="0" aria-label="Scrub swing"></div>
   <div class="rb-row" id="rb-marks"></div>
@@ -47,9 +48,12 @@
       <div class="form">
         <label>Camera angle<select id="s-view"><option value="face">Face-on</option><option value="dtl">Down-the-line</option></select></label>
         <label>You swing<select id="s-hand"><option value="right">Right-handed</option><option value="left">Left-handed</option></select></label>
+        <label>Your bay<select id="s-bay"></select></label>
         <label>Camera<select id="s-cam"><option value="environment">Back camera</option><option value="user">Front camera</option></select></label>
       </div>
+      <p class="note" id="s-bayhint">Bay 1 is the north end (left as you face the range). Bay numbering at the real range may differ.</p>
       <p class="note" id="s-guide"></p>
+      <div class="row" style="margin-top:4px"><button class="btn alt" id="s-guidebtn" onclick="document.dispatchEvent(new Event('camguide'))">Show me where to put the phone</button></div>
       <div class="stage"><video id="s-video" playsinline muted></video><canvas id="s-overlay"></canvas><span class="tag" id="s-status">Start the camera, or upload a clip (slow-motion works best).</span></div>
       <div class="row"><button class="btn" id="s-start">Start camera</button><label class="btn alt filebtn">Upload a clip<input type="file" id="s-file" accept="video/*"></label><label class="check"><input type="checkbox" id="s-voice"> Speak tips</label></div>
       <p class="note">Pose tracking runs on your device. Video never leaves your phone unless you ask Claude, which sends only the four key frames.</p>
