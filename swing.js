@@ -1,5 +1,5 @@
 import {PoseLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs';
-import {analyze,points,visible,side,L} from './analysis.js';
+import {analyze,points,visible,side,L,missing} from './analysis.js';
 
 const $=s=>document.querySelector(s);
 const GC=window.GC;
@@ -8,14 +8,17 @@ const video=$('#s-video'),ov=$('#s-overlay'),octx=ov.getContext('2d');
 const status=t=>{$('#s-status').textContent=t};
 const SNAP_W=360,BUF_MS=6000;
 let landmarker=null,stream=null,running=false,buf=[],state='idle',tUp=0,tDown=0,coolUntil=0,swings=0,last=null;
-const opt=()=>({view:$('#s-view').value,hand:$('#s-hand').value});
+const opt=()=>({view:$('#s-view').value,hand:$('#s-hand').value,handheld:$('#s-hold').value==='hand'});
 
-for(const id of ['s-view','s-hand','s-cam','s-voice'])try{const v=store.get(id,null);if(v!==null){const el=$('#'+id);el.type==='checkbox'?el.checked=v:el.value=v}}catch(e){}
-for(const id of ['s-view','s-hand','s-cam','s-voice'])$('#'+id).addEventListener('change',e=>{store.set(id,e.target.type==='checkbox'?e.target.checked:e.target.value);guide()});
+for(const id of ['s-view','s-hand','s-cam','s-voice','s-hold'])try{const v=store.get(id,null);if(v!==null){const el=$('#'+id);el.type==='checkbox'?el.checked=v:el.value=v}}catch(e){}
+for(const id of ['s-view','s-hand','s-cam','s-voice','s-hold'])$('#'+id).addEventListener('change',e=>{store.set(id,e.target.type==='checkbox'?e.target.checked:e.target.value);guide()});
 function guide(){
-  $('#s-guide').textContent=$('#s-view').value==='face'
+  const hand=$('#s-hold').value==='hand';
+  $('#s-guide').textContent=(hand
+    ?'Hand-held: hold the phone in both hands at chest height, elbows tucked, about 10 ft away. Keep it still and keep the golfer\'s feet in the shot: the app measures from the feet. '
+    :'')+($('#s-view').value==='face'
     ?'Face-on: phone at hand height, about 10 ft in front of you, square to your chest. Ball in the middle of the frame, whole body and club visible.'
-    :'Down-the-line: phone at hand height, about 10 ft behind your hands, pointing down the target line. Whole body and club visible.';
+    :'Down-the-line: phone at hand height, about 10 ft behind your hands, pointing down the target line. Whole body and club visible.');
 }
 guide();
 
@@ -75,19 +78,28 @@ function loop(){
     skeleton(octx,lm,W,H,visible(lm)?'#7CFC9A':'#ffcc33');
     pushFrame({t:ts,lm,wl,img:snap(video,W,H)});
     detect(lm,ts,W/H);
-  }else if(state!=='cool')status('Step into frame: whole body and club visible.');
+  }else if(state==='idle')status('Step into frame: whole body and club visible.');
   next();
 }
+const SAY={head:'your head',shoulders:'your shoulders',hands:'your hands',hips:'your hips',feet:'your feet'};
+const FIX={head:'Tilt the phone up or step back.',feet:'Tilt the phone down or step back.',hands:'Step back so your hands stay in the shot.',shoulders:'Step back.',hips:'Step back.'};
+let lostSince=0;
 function detect(lm,ts,k){
   if(ts<coolUntil)return;
-  if(!visible(lm,.4)){status('Can\'t see your whole body. Step back or move the phone.');state='idle';return}
   const p=points(lm),T=Math.hypot((p.sh.x-p.hip.x)*k,p.sh.y-p.hip.y);
-  if(state==='idle'||state==='cool'){state='idle';status('Ready. Make a full swing.');if(p.hands.y<p.sh.y){state='up';tUp=ts}}
-  else if(state==='up'){if(p.hands.y>p.hip.y-0.15*T){state='down';tDown=ts}else if(ts-tUp>4000)state='idle'}
+  if(state==='idle'||state==='cool'){
+    state='idle';
+    const miss=missing(lm,.5).filter(m=>m!=='feet'||$('#s-hold').value==='hand');
+    if(miss.length){status(`Can't see ${miss.map(m=>SAY[m]).join(', ').replace(/, ([^,]*)$/,' and $1')}. ${FIX[miss[0]]}`);return}
+    status('Ready. Make a full swing.');if(p.hands.y<p.sh.y){state='up';tUp=ts}return}
+  // mid-swing: hands blur at speed, so don't give up on a few bad frames
+  if(!visible(lm,.25)){if(!lostSince)lostSince=ts;if(ts-lostSince>1500){state='idle';lostSince=0}return}
+  lostSince=0;
+  if(state==='up'){if(p.hands.y>p.hip.y-0.15*T){state='down';tDown=ts}else if(ts-tUp>4000)state='idle'}
   else if(state==='down'&&ts-tDown>900){
-    const k2=k,frames=buf.filter(f=>f.t>=tUp-2500);state='cool';coolUntil=ts+2500;
+    const frames=buf.filter(f=>f.t>=tUp-2500);state='cool';coolUntil=ts+2500;
     status('Swing captured. Analyzing…');
-    finish(frames,k2,'live');
+    finish(frames,k,'live');
   }
 }
 

@@ -53,10 +53,33 @@ export function phases(frames,k=1){
   return {address:a,top,impact:imp,finish:fin};
 }
 
+
+// Which body parts the camera can't see (for live feedback).
+export function missing(lm,min=0.5){
+  const parts={head:[L.nose],shoulders:[L.ls,L.rs],hands:[L.lw,L.rw],hips:[L.lh,L.rh],feet:[L.la,L.ra]},out=[];
+  for(const [k,ids] of Object.entries(parts))if(ids.some(i=>(lm[i].visibility??1)<min))out.push(k);
+  return out}
+
+// Hand-held phones drift, tilt and zoom. Re-express every frame relative to the feet:
+// translate so the (smoothed) ankle midpoint stays where it was at the start, and rescale
+// so the (smoothed) shin length stays constant. Feet barely move in a golf swing.
+const med=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
+export function stabilize(frames,k=1){
+  const n=frames.length;if(n<5)return frames;
+  const ank=frames.map(f=>mid(f.lm[L.la],f.lm[L.ra])),feetOK=frames.map(f=>((f.lm[L.la].visibility??1)>.4)&&((f.lm[L.ra].visibility??1)>.4));
+  if(feetOK.filter(Boolean).length<n*.6)return frames;          // can't see the feet: leave as is
+  const shin=frames.map(f=>(dist(f.lm[L.lk],f.lm[L.la],k)+dist(f.lm[L.rk],f.lm[L.ra],k))/2);
+  const W=4,sm=(arr,i)=>arr.slice(Math.max(0,i-W),Math.min(n,i+W+1));
+  const ax=ank.map((_,i)=>med(sm(ank,i).map(p=>p.x))),ay=ank.map((_,i)=>med(sm(ank,i).map(p=>p.y))),sh=shin.map((_,i)=>med(sm(shin,i)));
+  const X0=ax[0],Y0=ay[0],S0=med(sh)||1;
+  return frames.map((f,i)=>{const sc=S0/(sh[i]||S0);
+    return {...f,lm:f.lm.map(p=>({...p,x:X0+(p.x-ax[i])*sc,y:Y0+(p.y-ay[i])*sc}))}})}
+
 const R=v=>Math.round(v*100)/100;
 
 // Measurements and faults. view: 'face' | 'dtl'. hand: 'right' | 'left'. k: image width/height.
-export function analyze(frames,{view='face',hand='right',k=1}={}){
+export function analyze(frames,{view='face',hand='right',k=1,handheld=false}={}){
+  if(handheld)frames=stabilize(frames,k);
   const ph=phases(frames,k);if(!ph)return {ok:false,reason:'Could not find a full swing. Make sure your whole body is in frame from address to finish.'};
   const S=side(hand),F=i=>frames[i].lm,P=i=>points(F(i));
   const a=P(ph.address),t=P(ph.top),im=P(ph.impact),f=P(ph.finish);
@@ -102,7 +125,8 @@ export function analyze(frames,{view='face',hand='right',k=1}={}){
       add(m.pathDiff<-0.2,{id:'stuck',miss:'push',title:'Hands stuck too far inside',why:'Your hands dropped well inside the backswing path, which can push or hook the ball.',fix:'Keep the body turning so the arms can stay in front of your chest.'});
     }
   }
-  const warn=downFrames<3?`Only ${downFrames} frame${downFrames===1?'':'s'} caught the downswing, so impact may be off. Slow-motion clips give better results.`:'';
+  const hh=handheld?'Hand-held: measured against your feet, so small camera shake is mostly removed, but numbers are rougher than from a propped-up phone. ':'';
+  const warn=hh+(downFrames<3?`Only ${downFrames} frame${downFrames===1?'':'s'} caught the downswing, so impact may be off. Slow-motion clips give better results.`:'');
   const next=view==='face'
     ?{view:'dtl',why:'Film from behind your hands, looking down the target line, to check swing path and posture.'}
     :{view:'face',why:'Film face-on to check weight shift, head movement and your finish.'};

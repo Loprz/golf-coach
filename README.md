@@ -29,3 +29,7 @@ In the hitting bay, "Add your Toptracer shot" takes a screenshot of the bay scre
 After a swing, "View in AR" (in the replay bar) places your 3D swing life-size on the floor through your phone's camera, using the 8th Wall XR Engine (`@8thwall/engine-binary`, loaded from jsDelivr only when you tap the button). Walk around it, slow it down, or hold it at address, top, halfway down, impact or finish; the coaching highlight carries over. Needs Safari on iPhone/iPad or Chrome on Android, with camera and motion access.
 
 The XR Engine is © 2026 Niantic Spatial, Inc. and is used under the [XR Engine License Agreement](https://github.com/8thwall/engine/blob/main/LICENSE), provided without warranty. This project is not affiliated with or endorsed by Niantic Spatial.
+
+## Hand-held phones
+
+Set **Phone → Someone holding it** in the hitting bay. Every frame is then re-expressed relative to the golfer's feet (smoothed ankle midpoint and shin length), which removes most camera pan, zoom and shake before measuring. Live capture also tells you which body parts are out of frame, and no longer drops a swing when the hands blur for a moment mid-swing.
