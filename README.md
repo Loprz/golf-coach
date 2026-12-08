@@ -33,3 +33,27 @@ The XR Engine is © 2026 Niantic Spatial, Inc. and is used under the [XR Engine 
 ## Hand-held phones
 
 Set **Phone → Someone holding it** in the hitting bay. Every frame is then re-expressed relative to the golfer's feet (smoothed ankle midpoint and shin length), which removes most camera pan, zoom and shake before measuring. Live capture also tells you which body parts are out of frame, and no longer drops a swing when the hands blur for a moment mid-swing.
+
+## Native apps (iPhone and Android)
+
+The same app ships as native iOS and Android apps with [Capacitor](https://capacitorjs.com) 8 (`appId` `io.github.loprz.golfcoach`). The web files at the repo root are copied into `www/` by `npm run build:web`, then into each native project by `npx cap sync`. The GitHub Pages site keeps working unchanged.
+
+```bash
+npm ci
+npm run ios       # builds www/, syncs, opens Xcode
+npm run android   # builds www/, syncs, opens Android Studio
+```
+
+Every push to `main` builds both apps in GitHub Actions (`.github/workflows/native.yml`): a debug Android APK you can download from the run, and an unsigned iOS simulator build that checks the project compiles.
+
+### TestFlight (iPhone)
+
+1. On the Mac: `npm ci && npm run ios`. Xcode opens the project.
+2. In Xcode, select the **App** target, open **Signing & Capabilities**, tick *Automatically manage signing* and pick your team. Change the bundle ID if `io.github.loprz.golfcoach` is taken.
+3. Choose **Any iOS Device (arm64)** as the destination, then **Product › Archive**.
+4. In the Organizer: **Distribute App › App Store Connect › Upload**. The first upload creates the app record if you have made one in App Store Connect (My Apps › + › New App, same bundle ID).
+5. In App Store Connect › TestFlight, add yourself and friends as testers. Internal testers (up to 100 people on your team) can install right away; external testers need a short beta review.
+
+### Android
+
+Install the APK from the latest Actions run on an Android phone (allow installs from unknown sources), or open `android/` in Android Studio to build a signed release for Google Play internal testing.

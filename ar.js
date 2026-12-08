@@ -35,6 +35,7 @@ async function start(){
   $('#ar-cap').hidden=!av.info;if(av.info){$('#ar-cap b').textContent=av.info.title;$('#ar-cap span').textContent=av.info.fix}
   let XR8;try{XR8=await loadEngine()}catch(e){msg(e.message);return}
   let ok=true;try{ok=XR8.XrDevice.isDeviceBrowserCompatible({allowedDevices:XR8.XrConfig.device().MOBILE})}catch(e){ok=/Android|iPhone|iPad/i.test(navigator.userAgent)}
+  if(!ok&&window.Capacitor&&/Android|iPhone|iPad/i.test(navigator.userAgent))ok=true;
   if(!ok){msg('AR needs a phone or tablet: Safari on iPhone/iPad or Chrome on Android. Open this page on your phone to try it.');return}
   window.World.pause(true);
   XR8.XrController.configure({scale:'absolute',disableWorldTracking:false});

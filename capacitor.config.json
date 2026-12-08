@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.loprz.golfcoach",
+  "appName": "Golf Coach",
+  "webDir": "www",
+  "backgroundColor": "#0a1f17",
+  "ios": { "contentInset": "never", "limitsNavigationsToAppBoundDomains": false },
+  "android": { "allowMixedContent": false }
+}

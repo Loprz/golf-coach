@@ -1,0 +1,20 @@
+{
+  "name": "golf-coach",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Golf Coach: 3D driving range with camera swing check, as a web app and native iOS/Android apps",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "sync": "npm run build:web && npx cap sync",
+    "ios": "npm run sync && npx cap open ios",
+    "android": "npm run sync && npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.3.5",
+    "@capacitor/core": "8.3.5",
+    "@capacitor/ios": "8.3.5"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.3.5"
+  }
+}
