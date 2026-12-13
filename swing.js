@@ -26,7 +26,9 @@ async function loadModel(){
   if(landmarker)return landmarker;
   status('Loading pose model (first time takes a few seconds)…');
   const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm');
-  const base='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+  // phones get the lite model: a third of the download and faster per frame
+  const phone=/iPhone|iPad|Android/i.test(navigator.userAgent),variant=phone?'pose_landmarker_lite':'pose_landmarker_full';
+  const base=`https://storage.googleapis.com/mediapipe-models/pose_landmarker/${variant}/float16/1/${variant}.task`;
   const mk=delegate=>PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:base,delegate},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minTrackingConfidence:.5});
   try{landmarker=await mk('GPU')}catch(e){landmarker=await mk('CPU')}
   return landmarker;
@@ -54,13 +56,13 @@ async function startCam(){
     const front=$('#s-cam').value==='user';
     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:front?'user':'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
     video.srcObject=stream;video.classList.toggle('mirror',front);ov.classList.toggle('mirror',front);
-    await video.play();running=true;buf=[];state='idle';
+    await video.play();running=true;buf=[];state='idle';document.body.classList.add('cam-on');$('#panel').classList.remove('min');setTimeout(()=>{try{$('.stage').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}},120);
     $('#s-start').textContent='Stop camera';
     status('Step into frame: whole body and club visible.');
     loop();
   }catch(e){status(e.name==='NotAllowedError'?'Camera permission was denied. Allow camera access for this site and try again.':'Could not start the camera: '+e.message)}
 }
-function stopCam(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('#s-start').textContent='Start camera'}
+function stopCam(){running=false;document.body.classList.remove('cam-on');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('#s-start').textContent='Start camera'}
 $('#s-start').onclick=()=>{unlockAudio();if(!running&&voiceOn())say('Camera starting. I will tell you when I can see all of you.',{now:true})};
 $('#s-start').addEventListener('click',()=>running?(stopCam(),status('Camera stopped.')):startCam());
 document.addEventListener('tab',e=>{if(e.detail!=='swing'&&running){stopCam();status('Camera stopped.')}});

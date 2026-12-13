@@ -179,3 +179,15 @@ p,li,.note,#coachcap span{text-wrap:pretty}
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 11px center}
 @media(max-width:860px){.grab{background:var(--bg)}}
+
+/* iPhone notch / Dynamic Island / home indicator (the app draws edge to edge) */
+.hud{padding-top:max(12px,env(safe-area-inset-top))}
+#panel{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+@media(max-width:860px){
+  #replaybar{top:calc(104px + env(safe-area-inset-top))}
+  #coachcap{bottom:calc(62px + env(safe-area-inset-bottom))}
+  /* camera on: give the live view most of the screen */
+  body.cam-on #panel{top:calc(132px + env(safe-area-inset-top));height:auto}
+  body.cam-on #panel .stage{height:min(66vh,760px)}
+}
+#credit{bottom:calc(8px + env(safe-area-inset-bottom))}
