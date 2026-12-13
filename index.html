@@ -67,8 +67,8 @@
       <p class="note" id="s-guide"></p>
       <div class="row" style="margin-top:4px"><button class="btn alt" id="s-guidebtn" onclick="document.dispatchEvent(new Event('camguide'))">Show me where to put the phone</button></div>
       <div class="stage"><video id="s-video" playsinline muted></video><canvas id="s-overlay"></canvas><span class="tag" id="s-status">Start the camera, or upload a clip (slow-motion works best).</span></div>
-      <div class="row"><button class="btn" id="s-start">Start camera</button><label class="btn alt filebtn">Upload a clip<input type="file" id="s-file" accept="video/*"></label><label class="check"><input type="checkbox" id="s-voice"> Speak tips</label></div>
-      <p class="note">Pose tracking runs on your device. Video never leaves your phone unless you ask Claude, which sends only the four key frames.</p>
+      <div class="row"><button class="btn" id="s-start">Start camera</button><label class="btn alt filebtn">Upload a clip<input type="file" id="s-file" accept="video/*"></label><label class="check"><input type="checkbox" id="s-voice"> Talk me through it</label></div>
+      <p class="note">With "Talk me through it" on, the phone tells you out loud when to step left, right, back or closer, beeps when it can see all of you, and reads the fix after each swing. Works with AirPods. Pose tracking runs on your device. Video never leaves your phone unless you ask Claude, which sends only the four key frames.</p>
     </div>
     <div class="card" id="s-card">
       <div id="s-results" hidden>

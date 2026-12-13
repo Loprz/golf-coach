@@ -61,7 +61,8 @@ async function startCam(){
   }catch(e){status(e.name==='NotAllowedError'?'Camera permission was denied. Allow camera access for this site and try again.':'Could not start the camera: '+e.message)}
 }
 function stopCam(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('#s-start').textContent='Start camera'}
-$('#s-start').onclick=()=>running?(stopCam(),status('Camera stopped.')):startCam();
+$('#s-start').onclick=()=>{unlockAudio();if(!running&&voiceOn())say('Camera starting. I will tell you when I can see all of you.',{now:true})};
+$('#s-start').addEventListener('click',()=>running?(stopCam(),status('Camera stopped.')):startCam());
 document.addEventListener('tab',e=>{if(e.detail!=='swing'&&running){stopCam();status('Camera stopped.')}});
 document.addEventListener('arstart',()=>{if(running){stopCam();status('Camera stopped for AR.')}});
 
@@ -81,6 +82,33 @@ function loop(){
   }else if(state==='idle')status('Step into frame: whole body and club visible.');
   next();
 }
+// ----- voice: talk the golfer into frame so they never need to look at the phone -----
+let actx=null,lastSaid='',lastSaidAt=0,pending='',pendingSince=0,readySaid=false;
+const voiceOn=()=>$('#s-voice').checked;
+function unlockAudio(){ // iOS only allows sound after a tap, so prime both on the Start tap
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+  try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+function beep(f=880,ms=140,n=2){if(!actx||!voiceOn())return;
+  for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*(ms/1000+.08);
+    o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);
+    o.connect(g).connect(actx.destination);o.start(t);o.stop(t+ms/1000+.02)}}
+function say(text,{now=false,again=6000}={}){
+  if(!voiceOn()||!text)return;const t=performance.now();
+  if(!now){ // only speak a cue once it has held for a moment, and don't nag
+    if(text!==pending){pending=text;pendingSince=t;return}
+    if(t-pendingSince<1200)return;
+    if(text===lastSaid&&t-lastSaidAt<again)return;}
+  lastSaid=text;lastSaidAt=t;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+// where the golfer is in the picture: left/right (from the camera's view) and how much of the frame they fill
+function framing(lm){
+  const xs=[0,11,12,23,24,27,28].map(i=>lm[i].x),cx=(Math.min(...xs)+Math.max(...xs))/2;
+  const top=Math.min(lm[0].y,lm[15].y,lm[16].y)-.06,bot=Math.max(lm[27].y,lm[28].y),h=bot-top;
+  if(cx<.28)return 'Step to your left.';      // camera faces you, so image-left is your right
+  if(cx>.72)return 'Step to your right.';
+  if(h>.95||top<0)return 'Step back a little.';
+  if(h<.38)return 'Come a bit closer.';
+  return ''}
 const SAY={head:'your head',shoulders:'your shoulders',hands:'your hands',hips:'your hips',feet:'your feet'};
 const FIX={head:'Tilt the phone up or step back.',feet:'Tilt the phone down or step back.',hands:'Step back so your hands stay in the shot.',shoulders:'Step back.',hips:'Step back.'};
 let lostSince=0;
@@ -90,15 +118,18 @@ function detect(lm,ts,k){
   if(state==='idle'||state==='cool'){
     state='idle';
     const miss=missing(lm,.5).filter(m=>m!=='feet'||$('#s-hold').value==='hand');
-    if(miss.length){status(`Can't see ${miss.map(m=>SAY[m]).join(', ').replace(/, ([^,]*)$/,' and $1')}. ${FIX[miss[0]]}`);return}
-    status('Ready. Make a full swing.');if(p.hands.y<p.sh.y){state='up';tUp=ts}return}
+    if(miss.length){const m=`Can't see ${miss.map(m=>SAY[m]).join(', ').replace(/, ([^,]*)$/,' and $1')}. ${FIX[miss[0]]}`;status(m);say(m);readySaid=false;return}
+    const fr=framing(lm);if(fr){status(fr);say(fr);readySaid=false;return}
+    status('Ready. Make a full swing.');
+    if(!readySaid){if(pending!=='ready'){pending='ready';pendingSince=ts}else if(ts-pendingSince>1000){readySaid=true;beep(988,120,2);setTimeout(()=>say('Ready. Swing when you like.',{now:true}),380)}}
+    if(p.hands.y<p.sh.y){state='up';tUp=ts}return}
   // mid-swing: hands blur at speed, so don't give up on a few bad frames
   if(!visible(lm,.25)){if(!lostSince)lostSince=ts;if(ts-lostSince>1500){state='idle';lostSince=0}return}
   lostSince=0;
   if(state==='up'){if(p.hands.y>p.hip.y-0.15*T){state='down';tDown=ts}else if(ts-tUp>4000)state='idle'}
   else if(state==='down'&&ts-tDown>900){
     const frames=buf.filter(f=>f.t>=tUp-2500);state='cool';coolUntil=ts+2500;
-    status('Swing captured. Analyzing…');
+    status('Swing captured. Analyzing…');beep(660,90,1);readySaid=false;
     finish(frames,k,'live');
   }
 }
@@ -135,7 +166,7 @@ function finish(frames,k,src){
   swings++;last={frames,res,k,o,when:Date.now()};
   status(`Swing ${swings} analyzed.${src==='live'?' Make another swing any time.':''}`);
   drawKeys(frames,res,k,o);report(res,o);
-  if($('#s-voice').checked)speak(res);
+  if($('#s-voice').checked)setTimeout(()=>speak(res),700);
   $('#s-results').hidden=false;
   document.dispatchEvent(new CustomEvent('swing3d',{detail:{frames,ph:res.ph,hand:o.hand,faults:res.faults}}));
 }
