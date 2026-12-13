@@ -36,7 +36,7 @@ Set **Phone → Someone holding it** in the hitting bay. Every frame is then re-
 
 ## Native apps (iPhone and Android)
 
-The same app ships as native iOS and Android apps with [Capacitor](https://capacitorjs.com) 8 (`appId` `io.github.loprz.golfcoach`). The web files at the repo root are copied into `www/` by `npm run build:web`, then into each native project by `npx cap sync`. The GitHub Pages site keeps working unchanged.
+The same app ships as native iOS and Android apps with [Capacitor](https://capacitorjs.com) 9 (needs Node 24; `appId` `io.github.loprz.golfcoach`). The web files at the repo root are copied into `www/` by `npm run build:web`, then into each native project by `npx cap sync`. The GitHub Pages site keeps working unchanged.
 
 ```bash
 npm ci
