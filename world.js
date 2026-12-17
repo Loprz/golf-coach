@@ -238,7 +238,14 @@ function pathFor(x){const pts=[];
   return {pts,split:61,dur:2600}}
 // a measured shot (Toptracer numbers): yards/feet in, metres out; +x is right of the target line
 let realTag=null;
-function realPath(d){const yd=.9144,ft=.3048,C=(d.carry||0)*yd,T=Math.max(C,(d.total||d.carry||0)*yd),Hh=Math.max(1,(d.height||C*.12/ft)*ft),
+// When the physics model fitted the shot (shotphys.js), fly its trajectory, evenly spaced in time
+function physPath(d){const yd=.9144,tr=d.phys.pts,n=60,T=tr[tr.length-1].t,pts=[];let j=0;
+  for(let i=0;i<=n;i++){const t=T*i/n;while(j<tr.length-2&&tr[j+1].t<t)j++;const a=tr[j],b=tr[j+1],f=Math.min(1,Math.max(0,(t-a.t)/((b.t-a.t)||1)));
+    const x=a.y+(b.y-a.y)*f,y=a.z+(b.z-a.z)*f,z=-(a.x+(b.x-a.x)*f);pts.push(V(x,y+.07+hAt(x+bx,z+bz)*(i/n)**2,z))}
+  const e=pts[n],dir=e.clone().sub(pts[n-3]).setY(0).normalize(),roll=Math.max(0,((d.total||d.carry||0)-(d.carry||0))*yd);
+  for(let i=1;i<=12;i++){const t=1-Math.pow(1-i/12,2),p=e.clone().addScaledVector(dir,roll*t);pts.push(p.setY(hAt(p.x+bx,p.z+bz)+.07))}
+  return {pts,split:n+1,dur:Math.min(9000,Math.max(3000,T*1000/.75))}}
+function realPath(d){if(d.phys&&d.phys.pts&&d.phys.pts.length>4)return physPath(d);const yd=.9144,ft=.3048,C=(d.carry||0)*yd,T=Math.max(C,(d.total||d.carry||0)*yd),Hh=Math.max(1,(d.height||C*.12/ft)*ft),
   off=(d.offline||0)*yd,cv=(d.curve||0)*yd,st=off-cv,pts=[];
   for(let i=0;i<=60;i++){const t=i/60,u=Math.pow(t,1.3);pts.push(V(st*t+cv*t*t,4*u*(1-u)+.07,-C*t))}
   // rescale height so the peak matches the measured apex
@@ -252,7 +259,7 @@ function playReal(d){
   const segs=pts.length-1;trail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),segs,.35,6),new THREE.MeshBasicMaterial({color:'#ffd34d'}));trail.geometry.setDrawRange(0,0);rig.add(trail);
   if(realTag){realTag.removeFromParent();realTag=null}
   const land=pts[pts.length-1];
-  realTag=tag(`${d.carry} yd carry${d.offline?` · ${Math.abs(d.offline)} yd ${d.offline>0?'right':'left'}`:''}`,land.clone().setY(land.y+6),rig,5,'rgba(120,90,0,.92)');
+  realTag=tag(`${d.phys&&d.phys.name?d.phys.name+' · ':''}${d.carry} yd carry${d.offline?` · ${Math.abs(d.offline)} yd ${d.offline>0?'right':'left'}`:''}`,land.clone().setY(land.y+6),rig,5,'rgba(120,90,0,.92)');
   shot={pts,split,dur,t0:performance.now()+500,green:false,perSeg:36};
   if(innerWidth<=860){$('#panel').classList.add('min');setTimeout(layout,420)}
   if(focused)clearFocus();rep.group.visible=false;$('#replaybar').hidden=true;

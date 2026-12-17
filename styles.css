@@ -191,3 +191,11 @@ p,li,.note,#coachcap span{text-wrap:pretty}
   body.cam-on #panel .stage{height:min(66vh,760px)}
 }
 #credit{bottom:calc(8px + env(safe-area-inset-bottom))}
+.wx{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding:10px 12px;border:1px solid var(--line,rgba(0,0,0,.12));border-radius:10px}
+.wx .note{margin:0;flex:1 1 220px}
+.results{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.results button{text-align:left;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line,rgba(0,0,0,.12));background:transparent;color:inherit;cursor:pointer}
+.results button small{display:block;opacity:.75}
+.par{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-top:10px;font-variant-numeric:tabular-nums;text-align:center}
+.par span{padding:4px 0;border-radius:6px;background:rgba(127,127,127,.12);font-size:14px}
+.par span b{display:block;font-size:11px;font-weight:500;opacity:.7}

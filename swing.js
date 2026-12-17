@@ -1,5 +1,7 @@
 import {PoseLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs';
 import {analyze,points,visible,side,L,missing} from './analysis.js';
+import * as phys from './shotphys.js';
+import * as weather from './weather.js';
 
 const $=s=>document.querySelector(s);
 const GC=window.GC;
@@ -190,7 +192,7 @@ function drawKeys(frames,res,k,o){
     const p=points(f.lm);x.strokeStyle='#4db8ff';x.lineWidth=3;x.beginPath();x.moveTo(p.hip.x*W,p.hip.y*H);x.lineTo(p.sh.x*W,p.sh.y*H);x.stroke();
   }
 }
-const NICE={headSway:'Head sway (backswing)',hipSway:'Hip sway (backswing)',hipShift:'Hip shift to target (impact)',finishBalance:'Finish over lead foot (0–1)',shoulderWidthAtTop:'Shoulder width at top vs address',leadArmAtTop:'Lead arm angle at top (°)',headLift:'Head rise by impact',earlyExtension:'Hips toward ball (impact)',spineAddress:'Spine bend at address (°)',spineImpact:'Spine bend at impact (°)',postureLoss:'Posture lost (°)',headToBall:'Head toward ball (impact)',pathDiff:'Downswing hands outside backswing',downswingFrames:'Frames in downswing'};
+const NICE={headSway:'Head sway (backswing)',hipSway:'Hip sway (backswing)',hipShift:'Hip shift to target (impact)',finishBalance:'Finish over lead foot (0–1)',shoulderWidthAtTop:'Shoulder width at top vs address',leadArmAtTop:'Lead arm angle at top (°)',headLift:'Head rise by impact',earlyExtension:'Hips toward ball (impact)',spineAddress:'Spine bend at address (°)',spineImpact:'Spine bend at impact (°)',postureLoss:'Posture lost (°)',headToBall:'Head toward ball (impact)',pathDiff:'Downswing hands outside backswing',downswingFrames:'Frames in downswing',shoulderTurn:'Shoulder turn at top (°, 3D)',hipTurn:'Hip turn at top (°, 3D)',xFactor:'X-factor: shoulders minus hips (°, 3D)'};
 function report(res,o){
   const main=res.faults.find(f=>!f.minor)||res.faults[0];
   const M=GC.M,drill=main&&M.find(m=>m.id===main.miss);
@@ -200,9 +202,10 @@ function report(res,o){
         :`<h2>No big faults found from this angle</h2><p>Nice. Check the other angle to be sure.</p>`)+
    (res.faults.length>1?`<div class="lab">Also noticed (tap to see it in 3D)</div><ul>${res.faults.filter(f=>f!==main).map(f=>`<li><button class="linkbtn" data-focus="${esc(f.id)}">${esc(f.title)}</button></li>`).join('')}</ul>`:'')+
    (res.good.length?`<div class="lab">Looking good</div><ul>${res.good.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>`:'')+
+   (res.m.shoulderTurn!=null?`<div class="lab">Body turn at the top</div><p>Shoulders ${esc(res.m.shoulderTurn)}°, hips ${esc(res.m.hipTurn)}°, so an X-factor of ${esc(res.m.xFactor)}°. <span class="note">A 3D estimate from one camera: best for comparing your own swings over time.</span></p>`:'')+
    `<div class="fix"><b>Next camera angle: ${res.next.view==='dtl'?'down-the-line':'face-on'}</b>${esc(res.next.why)}</div>`+
    `<div class="row">${main?`<button class="btn" id="s-show3d">Show me on my swing</button>`:''}${drill?`<button class="btn alt" id="s-drills">Drills for this</button>`:''}<button class="btn alt" id="s-switch">Switch to ${res.next.view==='dtl'?'down-the-line':'face-on'}</button><button class="btn alt" id="s-log">Log this swing</button></div>`+
-   `<details style="margin-top:14px"><summary>Measurements</summary><table class="m">${Object.entries(res.m).map(([k,v])=>`<tr><td>${esc(NICE[k]||k)}</td><td>${esc(v)}</td></tr>`).join('')}</table><p class="note">Distances are in torso-lengths (shoulders to hips). Measured in 2D from one camera, so treat them as estimates.</p></details>`;
+   `<details style="margin-top:14px"><summary>Measurements</summary><table class="m">${Object.entries(res.m).map(([k,v])=>`<tr><td>${esc(NICE[k]||k)}</td><td>${esc(v)}</td></tr>`).join('')}</table><p class="note">Distances are in torso-lengths (shoulders to hips). Turn angles come from the 3D pose estimate. All from one camera, so treat them as estimates.</p></details>`;
   if(main)$('#s-show3d').onclick=()=>document.dispatchEvent(new CustomEvent('coachfocus',{detail:main.id}));
   $('#s-report').querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>document.dispatchEvent(new CustomEvent('coachfocus',{detail:b.dataset.focus})));
   if(drill)$('#s-drills').onclick=()=>{GC.show(drill.id);GC.tab('fix')};
@@ -227,7 +230,7 @@ $('#s-ai').onclick=async()=>{
   const miss=store.get('miss','');
   const text=`I'm a ${last.o.hand}-handed golfer. Camera angle: ${last.o.view==='face'?'face-on':'down-the-line'}. My usual miss: ${miss||'not set'}.
 The 4 images are address, top, impact and finish with pose tracking drawn on: green skeleton, blue spine line, dashed white circle = head position at address, dashed white vertical line = hip position at address, hand path white (backswing), red (downswing), yellow (follow-through).
-Measurements (2D estimates, distances in torso-lengths): ${JSON.stringify(last.res.m)}
+Measurements (estimates from one camera; distances in torso-lengths, turn angles in degrees): ${JSON.stringify(last.res.m)}
 Rule-based faults flagged: ${last.res.faults.map(f=>f.title).join('; ')||'none'}.
 As my golf coach: name the ONE priority fault, explain briefly what you see in the frames, give one feel cue and one drill with reps, and tell me which camera angle (face-on or down-the-line) to film next and what you want to check with it. Be honest about what 2D pose tracking can't show (e.g. clubface). Keep it under 180 words, plain text.`;
   try{
@@ -240,6 +243,30 @@ As my golf coach: name the ONE priority fault, explain briefly what you see in t
     if($('#s-voice').checked)try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(reply))}catch(e){}
   }catch(e){out.textContent='Could not reach Claude: '+e.message}
 };
+
+// ----- Conditions (Open-Meteo) -----
+let wx=null,wxHeading=null;
+const course=()=>{try{return localStorage.getItem('gc-course')||'generic'}catch(e){return 'generic'}};
+async function loadWx(useGeo){
+  const site=weather.SITES[course()],t=$('#wx-text');
+  try{
+    let lat,lon;
+    if(site){lat=site.lat;lon=site.lon;wxHeading=site.heading}
+    else if(useGeo){t.textContent='Finding your location…';
+      const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{maximumAge:600000,timeout:15000}));
+      lat=p.coords.latitude;lon=p.coords.longitude;wxHeading=null}
+    else{t.textContent='Tap for the weather where you are (uses your location once).';$('#wx-get').textContent='Use my location';return}
+    t.textContent='Loading conditions…';
+    wx=await weather.current(lat,lon);
+    let line=weather.describe(wx,wxHeading)+'.';
+    try{await phys.load();const e=phys.airEffect(wx);if(e&&Math.abs(e.yards)>=1)line+=` Today's air ${e.yards>0?'adds':'costs'} about ${Math.round(Math.abs(e.yards))} yd on a ${Math.round(e.base)}-yd 7-iron.`}catch(err){}
+    t.textContent=(site?site.name+': ':'')+line;$('#wx-get').textContent='Refresh';
+  }catch(err){t.textContent='Could not get conditions: '+(err.message||'location not available');$('#wx-get').textContent='Try again'}
+}
+$('#wx-get').onclick=()=>loadWx(true);
+document.addEventListener('tab',e=>{if(e.detail==='swing'&&!wx)loadWx(false)});
+$('#course')&&$('#course').addEventListener('change',()=>{wx=null;setTimeout(()=>loadWx(false),50)});
+if(!$('#swing').hidden)loadWx(false);
 
 // ----- Toptracer shot: screenshot -> numbers -> OpenShot record -> 3D flight -----
 const TT=['carry','total','speed','launch','height','offline','curve'];
@@ -277,18 +304,29 @@ function verdict(d,res,hand){
   else if(res)link='The camera faults and this ball flight don\'t line up clearly. Film the other angle to pin it down.';
   return `The ball ${lines[shape.replace('-','')]}${d.carry?`, ${d.carry} yd carry`:''}. ${link}`;
 }
-$('#tt-save').onclick=()=>{
+$('#tt-save').onclick=async()=>{
   const n=id=>{const v=parseFloat($('#tt-'+id).value);return isFinite(v)?v:null},d={club:$('#tt-club').value};TT.forEach(k=>d[k]=n(k));
   if(d.carry==null){$('#tt-msg').textContent='Enter at least the carry distance.';return}
   const o=opt(),recent=last&&Date.now()-(last.when||0)<5*60*1000?last:null;
+  d.hand=o.hand;
+  let f=null;
+  if(d.speed>0&&d.launch>0){$('#tt-msg').textContent='Working out the ball flight…';try{await phys.load();f=phys.fit(d,wx)}catch(err){console.warn('ball physics',err)}}
+  if(f)d.phys=f;
   const rec={DeviceID:'Toptracer Range (entered)',Units:'Yards',ShotNumber:shots.length+1,APIversion:'1',
     BallData:{Speed:d.speed,VLA:d.launch,HLA:d.carry&&d.offline!=null?+(Math.atan2((d.offline-(d.curve||0))*0.9144,d.carry*0.9144)*180/Math.PI).toFixed(1):null,CarryDistance:d.carry},
     ShotDataOptions:{ContainsBallData:true,ContainsClubData:false},
     'x-toptracer':{club:d.club,total_yd:d.total,height_ft:d.height,offline_yd:d.offline,curve_yd:d.curve},
     'x-golfcoach':{time:new Date().toISOString(),course:(()=>{try{return localStorage.getItem('gc-course')||'generic'}catch(e){return 'generic'}})(),bay:+($('#s-bay').value||0)||null,
-      hand:o.hand,view:recent?recent.o.view:null,faults:recent?recent.res.faults.map(f=>f.id):[]}};
+      hand:o.hand,view:recent?recent.o.view:null,faults:recent?recent.res.faults.map(f=>f.id):[],
+      physics:f?{model:'OpenGolfCoach 0.3.0',estimated:true,backspin_rpm:f.backspin,sidespin_rpm:f.sidespin,total_spin_rpm:f.spin,spin_axis_deg:f.axis,
+        shot_name:f.name,apex_ft:Math.round(f.apex),standard_carry_yd:+f.stdCarry.toFixed(1)}:null,
+      weather:wx?{time:wx.time,temp_f:Math.round(wx.tempC*9/5+32),humidity:wx.humidity,pressure_hpa:wx.pressureHpa,wind_mph:wx.windMph,wind_from_deg:wx.windFrom,gust_mph:wx.gustMph,
+        ...(wxHeading!=null?{headwind_mph:+weather.relative(wx,wxHeading).head.toFixed(1),crosswind_mph:+weather.relative(wx,wxHeading).cross.toFixed(1)}:{})}:null}};
   shots.push(rec);store.set('shots',shots);ttCount();
-  $('#tt-out').innerHTML=`<div class="fix"><b>${esc(d.club)} · ${esc(d.carry)} yd</b>${esc(verdict(d,recent&&recent.res,o.hand))}</div>`+(recent?'':'<p class="note">No swing from the last 5 minutes to match it with. Record the swing first, then add its shot.</p>');
+  const physLine=f?`${f.name?`Ball-flight model: it calls this a ${f.name}, with `:'Ball-flight model: '}about ${(Math.round(f.spin/100)*100).toLocaleString()} rpm of spin (estimated from the flight, Toptracer doesn't measure spin).`+
+    (wx?` In 70°F air at sea level it would carry about ${Math.round(f.stdCarry)} yd.`:'')+(f.fitErr>5?` The model could only get within ${Math.round(f.fitErr)} yd of the carry, so double-check the numbers.`:''):
+    (d.speed>0&&d.launch>0?'':'Add ball speed and launch angle to get the physics-based flight and shot shape.');
+  $('#tt-out').innerHTML=`<div class="fix"><b>${esc(d.club)} · ${esc(d.carry)} yd</b>${esc(verdict(d,recent&&recent.res,o.hand))}${physLine?`<span class="note" style="display:block;margin-top:6px">${esc(physLine)}</span>`:''}</div>`+(recent?'':'<p class="note">No swing from the last 5 minutes to match it with. Record the swing first, then add its shot.</p>');
   $('#tt-msg').textContent='';
   document.dispatchEvent(new CustomEvent('realshot',{detail:d}));
 };

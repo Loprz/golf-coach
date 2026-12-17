@@ -82,6 +82,7 @@
       <div id="s-empty"><h2>How it works</h2><ol><li>Pick the camera angle and set the phone up as described.</li><li>Start the camera and step into frame. The skeleton turns green when it can see all of you.</li><li>Swing. It catches each full swing automatically and pulls out address, top, impact and finish.</li><li>You get one priority fix, drills, and which angle to film next.</li></ol></div>
       <details class="tt" id="tt" open><summary>Add your Toptracer shot</summary>
         <p class="note">Snap the bay screen or the Toptracer app after a swing. Claude reads the numbers (needs your API key below), or type them in. The real ball flight then plays from your bay, matched to your last swing.</p>
+        <div class="wx"><span id="wx-text" class="note">Conditions not loaded.</span><button class="btn alt" id="wx-get">Get conditions</button></div>
         <div class="row"><label class="btn alt filebtn">Upload screenshot<input type="file" id="tt-file" accept="image/*"></label><span class="note" id="tt-msg"></span></div>
         <div class="form" style="margin-top:12px">
           <label>Club<select id="tt-club"><option>Driver</option><option>3 wood</option><option>5 wood</option><option>Hybrid</option><option>4 iron</option><option>5 iron</option><option>6 iron</option><option selected>7 iron</option><option>8 iron</option><option>9 iron</option><option>PW</option><option>GW</option><option>SW</option><option>LW</option></select></label>
@@ -96,6 +97,7 @@
         <div class="row"><button class="btn" id="tt-save">Save and show the flight</button></div>
         <div id="tt-out"></div>
         <div class="row"><span class="note" id="tt-count"></span><button class="btn alt" id="tt-copy">Copy shots as OpenShot JSON</button></div>
+        <p class="note">Ball flight from <a href="https://github.com/OpenLaunchLabs/open-golf-coach" target="_blank" rel="noopener">OpenGolfCoach</a> (Apache 2.0). Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</p>
       </details>
       <details class="keybox"><summary>Claude coaching setup (optional)</summary>
         <label style="margin-top:10px">Anthropic API key<input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
@@ -125,6 +127,11 @@
   <div class="grid">
     <div class="card">
       <h2>Enter your last round</h2>
+      <div style="margin-top:14px">
+        <label>Course<input id="r-q" type="search" placeholder="Search US courses by name" autocomplete="off" enterkeyhint="search"></label>
+        <div id="r-results" class="results" aria-live="polite"></div>
+        <div id="r-course"></div>
+      </div>
       <div class="form" style="margin-top:14px">
         <label>Handicap<input id="r-hcp" type="number" min="0" max="40" step="0.1" value="15"></label>
         <label>Score<input id="r-score" type="number" min="50" max="150" value="88"></label>
@@ -134,7 +141,7 @@
         <label>Putts<input id="r-putts" type="number" min="0" max="72" value="35"></label>
         <label>Penalty strokes<input id="r-pen" type="number" min="0" max="30" value="3"></label>
       </div>
-      <p class="note">Compared with rough averages for golfers at your handicap. Estimates, not tour-grade strokes gained.</p>
+      <p class="note">Compared with rough averages for golfers at your handicap. Estimates, not tour-grade strokes gained. Course data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) via <a href="https://opengolfapi.org/attribution" target="_blank" rel="noopener">OpenGolfAPI</a>.</p>
     </div>
     <div class="card"><h2 id="r-title">Where the shots went</h2><div id="r-out"></div></div>
   </div>

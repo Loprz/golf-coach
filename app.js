@@ -112,6 +112,39 @@ $('#p-save').onclick=()=>{if(!lastPlan)buildPlan();$('#l-focus').value=lastPlan.
 
 const B=[[0,.58,.62,30,.5],[5,.53,.47,31,1],[10,.48,.33,32.5,1.8],[15,.43,.22,33.5,2.6],[20,.38,.14,34.5,3.4],[30,.30,.06,36.5,5],[40,.25,.03,38,6.5]];
 function bench(h){h=Math.max(0,Math.min(40,h));let i=0;while(i<B.length-2&&B[i+1][0]<h)i++;const a=B[i],b=B[i+1],f=(h-a[0])/(b[0]-a[0]);return a.map((v,j)=>v+(b[j]-v)*f)}
+// Course lookup: OpenGolfAPI (free, no key, ODbL). Gives par per hole for the score-to-par line
+// and the number of fairway holes (every hole that isn't a par 3).
+const OGA='https://api.opengolfapi.org/v1/courses';
+let course=store.get('course',null),qTimer=0;
+function drawCourse(){
+  const el=$('#r-course');if(!course){el.innerHTML='';return}
+  const sc=(course.scorecard||[]).slice(0,18);
+  el.innerHTML=`<div class="fix" style="margin-top:10px"><b>${esc(course.name.replace(/ At /,' at '))}</b>${esc([course.city,course.state].filter(Boolean).join(', '))}${course.par?` · par ${esc(course.par)}`:''} <button class="linkbtn" id="r-clear">Change</button>`+
+    (sc.length?`<div class="par">${sc.map(h=>`<span><b>${h.hole}</b>${h.par}</span>`).join('')}</div>`:'<span class="note" style="display:block">No hole-by-hole pars for this course yet.</span>')+`</div>`;
+  $('#r-clear').onclick=()=>{course=null;store.set('course',null);drawCourse();$('#r-q').value='';$('#r-q').focus();round()};
+}
+async function pickCourse(id){
+  $('#r-results').innerHTML='<span class="note">Loading the scorecard…</span>';
+  try{const r=await fetch(`${OGA}/${encodeURIComponent(id)}`);if(!r.ok)throw new Error(r.status);const c=await r.json();
+    course={id:c.id,name:c.name,city:c.city,state:c.state,par:c.par,scorecard:c.scorecard||[]};store.set('course',course);
+    const sc=course.scorecard.slice(0,18);if(sc.length===18)$('#r-firn').value=sc.filter(h=>h.par>=4).length;
+    $('#r-results').innerHTML='';$('#r-q').value='';drawCourse();round();
+  }catch(e){$('#r-results').innerHTML='<span class="note">Could not load that course. Try again in a moment.</span>'}
+}
+$('#r-q').addEventListener('input',e=>{
+  clearTimeout(qTimer);const q=e.target.value.trim(),out=$('#r-results');
+  if(q.length<3){out.innerHTML='';return}
+  qTimer=setTimeout(async()=>{
+    out.innerHTML='<span class="note">Searching…</span>';
+    try{const r=await fetch(`${OGA}/search?q=${encodeURIComponent(q)}`);if(!r.ok)throw new Error(r.status);const j=await r.json();
+      if(q!==$('#r-q').value.trim())return;
+      const cs=(j.courses||[]).slice(0,8);
+      out.innerHTML=cs.length?cs.map(c=>`<button type="button" data-id="${esc(c.id)}">${esc(c.name.replace(/ At /,' at '))}<small>${esc([c.city,c.state].filter(Boolean).join(', '))}${c.par?` · par ${esc(c.par)}`:''}</small></button>`).join(''):'<span class="note">No courses found. OpenGolfAPI covers US courses; try part of the name.</span>';
+      out.querySelectorAll('button').forEach(b=>b.onclick=()=>pickCourse(b.dataset.id));
+    }catch(err){out.innerHTML='<span class="note">Course search is unavailable right now.</span>'}
+  },350);
+});
+drawCourse();
 function round(){
   const v=id=>+$(id).value||0,h=v('#r-hcp'),fn=Math.max(1,v('#r-firn')),bm=bench(h);
   const items=[
@@ -121,7 +154,10 @@ function round(){
    {n:'Penalties',k:'slice',s:v('#r-pen')-bm[4],d:`${v('#r-pen')} penalty strokes, typical ${bm[4].toFixed(0)}`}].sort((a,b)=>b.s-a.s);
   const mx=Math.max(1,...items.map(i=>Math.abs(i.s)));const top=items[0];
   $('#r-title').textContent=top.s>0.4?`${top.n} cost you the most this round`:'Your round was on par with your handicap';
-  $('#r-out').innerHTML=items.map(i=>`<div class="bar"><span>${i.n}</span><span class="tr"><span class="fl" style="display:block;width:${Math.abs(i.s)/mx*100}%;background:${i.s>0?'var(--flag)':'var(--deep)'}"></span></span><span class="v">${Math.abs(i.s)<.05?'':i.s>0?'−':'+'}${Math.abs(i.s).toFixed(1)}</span></div><div class="note" style="margin:-6px 0 8px">${esc(i.d)}</div>`).join('')+
+  const sc=v('#r-score'),par=course&&course.par,vp=par?sc-par:null;
+  const exp=par?Math.round(par+h):0,dv=sc-exp;
+  const parLine=par?`<p style="margin-top:0">${sc} at ${esc(course.name.replace(/ At /,' at '))} is ${vp===0?'even par':vp>0?`${vp} over par`:`${-vp} under par`}. A good round for a ${h} handicap is about ${exp} on a par-${par} course of average difficulty, and most rounds land a few shots higher because a handicap tracks your better scores. ${dv<=-2?'So this beat your handicap: a great day.':dv<=4?'So this was about your normal game.':`So this was about ${dv} shots worse than a good day.`}</p>`:'';
+  $('#r-out').innerHTML=parLine+items.map(i=>`<div class="bar"><span>${i.n}</span><span class="tr"><span class="fl" style="display:block;width:${Math.abs(i.s)/mx*100}%;background:${i.s>0?'var(--flag)':'var(--deep)'}"></span></span><span class="v">${Math.abs(i.s)<.05?'':i.s>0?'−':'+'}${Math.abs(i.s).toFixed(1)}</span></div><div class="note" style="margin:-6px 0 8px">${esc(i.d)}</div>`).join('')+
   `<p class="note">Red bars are shots lost against the typical golfer at ${h} handicap; green bars are shots gained.</p>`+
   (top.s>0.4?`<div class="fix"><b>Next practice: ${top.n.toLowerCase()}</b>${top.n==='Putting'?'Spend half your next session on lag putting and 3-footers.':top.n==='Penalties'?'Pick safer targets off the tee and work on your curve so the misses stay in play.':top.n==='Approach'?'Clean contact first: strike drills before distance.':'Tighten your tee-shot dispersion with a fix for your stock miss.'}</div><div class="row"><button class="btn" id="r-go">Open the matching drills</button></div>`:'');
   document.dispatchEvent(new CustomEvent('round',{detail:{title:$('#r-title').textContent,items:items.map(i=>({n:i.n,s:i.s}))}}));

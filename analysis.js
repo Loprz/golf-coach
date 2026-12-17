@@ -77,6 +77,19 @@ export function stabilize(frames,k=1){
 
 const R=v=>Math.round(v*100)/100;
 
+// Body turn at the top from MediaPipe world landmarks (metres, hip-centred, 3D).
+// Pose2Par-style metrics: shoulder turn, hip (pelvis) turn and X-factor (shoulders minus hips),
+// each the change in the line's direction in the horizontal plane from address to the top.
+// One camera, so depth is estimated: good for comparing your own swings, not lab-grade.
+export function turn3d(frames,ph){
+  const avg=c=>{const ws=[c-1,c,c+1].map(i=>frames[i]&&frames[i].wl).filter(Boolean);if(!ws.length)return null;
+    return ws[0].map((_,j)=>({x:ws.reduce((s,w)=>s+w[j].x,0)/ws.length,z:ws.reduce((s,w)=>s+w[j].z,0)/ws.length}))};
+  const A=avg(ph.address),Tp=avg(ph.top);if(!A||!Tp)return null;
+  const yaw=(w,i,j)=>Math.atan2(w[j].z-w[i].z,w[j].x-w[i].x)*180/Math.PI,wrap=d=>((d%360)+540)%360-180;
+  const sh=Math.abs(wrap(yaw(Tp,L.ls,L.rs)-yaw(A,L.ls,L.rs))),hp=Math.abs(wrap(yaw(Tp,L.lh,L.rh)-yaw(A,L.lh,L.rh)));
+  return {shoulderTurn:Math.round(sh),hipTurn:Math.round(hp),xFactor:Math.round(sh-hp)};
+}
+
 // Measurements and faults. view: 'face' | 'dtl'. hand: 'right' | 'left'. k: image width/height.
 export function analyze(frames,{view='face',hand='right',k=1,handheld=false}={}){
   if(handheld)frames=stabilize(frames,k);
@@ -108,7 +121,13 @@ export function analyze(frames,{view='face',hand='right',k=1,handheld=false}={})
     if(m.leadArmAtTop<145)faults.push({id:'arm',miss:'thin',title:'Lead arm bends a lot at the top',why:`Your lead arm is about ${m.leadArmAtTop}° at the top (straight is 180°).`,fix:'Make a slightly shorter backswing with a wider, straighter lead arm.',minor:true});
   }else{
     const dir=Math.sign(a.hands.x-a.hip.x)||1;          // toward the ball in image
-    m.earlyExtension=R((im.hip.x-a.hip.x)*k*dir/T);      // + = hips moved toward the ball
+    // Early extension: hip movement toward the ball, measured against the mid-ankle point
+    // (as in arXiv 2611.11515) so camera drift doesn't count. That study found a median of
+    // ~0.033 body heights at impact for early extenders vs ~0.003 for other amateurs; with a
+    // torso of ~0.30 body heights that is ~0.11 vs ~0.01 torso-lengths, so we flag above 0.06.
+    const ankX=i=>{const l=F(i),ok=[L.la,L.ra].every(j=>(l[j].visibility??1)>=0.5);return ok?(l[L.la].x+l[L.ra].x)/2:null};
+    const a0=ankX(ph.address),a1=ankX(ph.impact),useAnk=a0!=null&&a1!=null;
+    m.earlyExtension=R(((im.hip.x-(useAnk?a1:0))-(a.hip.x-(useAnk?a0:0)))*k*dir/T); // + = hips moved toward the ball
     const spine=p=>Math.atan2(Math.abs(p.sh.x-p.hip.x)*k,p.hip.y-p.sh.y)*180/Math.PI;
     m.spineAddress=Math.round(spine(a));m.spineImpact=Math.round(spine(im));
     m.postureLoss=m.spineAddress-m.spineImpact;           // + = stood up
@@ -117,7 +136,7 @@ export function analyze(frames,{view='face',hand='right',k=1,handheld=false}={})
     const cross=(from,to,step)=>{for(let i=from;i!==to;i+=step){const p=P(i),q=P(i+step);if((p.hands.y-p.sh.y)*(q.hands.y-q.sh.y)<=0)return i}return -1};
     const bi=cross(ph.address,ph.top,1),di=cross(ph.top,ph.impact,1);
     if(bi>=0&&di>=0){m.pathDiff=R((P(di).hands.x-P(bi).hands.x)*k*dir/T)}
-    add(m.earlyExtension>0.12,{id:'ee',miss:'thin',title:'Early extension',why:`Your hips moved ${m.earlyExtension} torso-lengths toward the ball by impact, crowding the arms.`,fix:'Keep your backside on an imaginary wall behind you through impact.'},'Hips keep their depth through impact');
+    add(m.earlyExtension>0.06,{id:'ee',miss:'thin',title:'Early extension',why:`Your hips moved ${m.earlyExtension} torso-lengths toward the ball by impact, crowding the arms. Golfers who keep their depth move about 0.01.`,fix:'Keep your backside on an imaginary wall behind you through impact.'},'Hips keep their depth through impact');
     add(m.postureLoss>8,{id:'posture',miss:'thin',title:'Standing up through impact',why:`Your spine went from ${m.spineAddress}° to ${m.spineImpact}° of forward bend.`,fix:'Feel your chest stay down and pointed at the ball through impact.'},'Posture holds through impact');
     add(m.headToBall>0.1,{id:'lunge',miss:'shank',title:'Moving toward the ball',why:'Your head moved toward the ball in the downswing, a common shank cause.',fix:'Stay in your heels; feel the head move slightly away from the ball through impact.'});
     if(m.pathDiff!==undefined){
@@ -125,6 +144,7 @@ export function analyze(frames,{view='face',hand='right',k=1,handheld=false}={})
       add(m.pathDiff<-0.2,{id:'stuck',miss:'push',title:'Hands stuck too far inside',why:'Your hands dropped well inside the backswing path, which can push or hook the ball.',fix:'Keep the body turning so the arms can stay in front of your chest.'});
     }
   }
+  const t3=turn3d(frames,ph);if(t3)Object.assign(m,t3);
   const hh=handheld?'Hand-held: measured against your feet, so small camera shake is mostly removed, but numbers are rougher than from a propped-up phone. ':'';
   const warn=hh+(downFrames<3?`Only ${downFrames} frame${downFrames===1?'':'s'} caught the downswing, so impact may be off. Slow-motion clips give better results.`:'');
   const next=view==='face'

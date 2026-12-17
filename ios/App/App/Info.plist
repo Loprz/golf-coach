@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Golf Coach uses the camera to track your body during a swing and to show your swing in AR. Video stays on your phone.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Golf Coach uses your location once, when you ask, to look up the wind and temperature where you are practising.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Golf Coach uses motion sensors to place your swing in AR and steady hand-held recordings.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

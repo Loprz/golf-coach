@@ -24,6 +24,20 @@ Pick a course from the menu at the top:
 
 In the hitting bay, "Add your Toptracer shot" takes a screenshot of the bay screen or the Toptracer Range app (read by Claude with your own API key) or typed numbers. The shot plays as the real ball flight from your bay and is compared with the faults the camera saw on your last swing. Shots are stored in the browser in the GSPro OpenConnect shape (which OpenGolfAPI accepts as OpenShot), with `x-toptracer` and `x-golfcoach` extension fields, and can be copied as JSON.
 
+### Ball-flight physics and conditions
+
+When a shot has ball speed and launch angle, the flight comes from [OpenGolfCoach](https://github.com/OpenLaunchLabs/open-golf-coach) (Apache 2.0, Open Launch Labs), compiled to WebAssembly in `vendor/opengolfcoach/` (build details in `README.txt` there). Toptracer doesn't measure spin, so `shotphys.js` finds the backspin and sidespin that make the model match the measured carry, height, offline and curve. That gives a physics-based 3D flight, a shot name ("Straight Fade", "Push Slice"…) and a carry corrected to 70 °F at sea level, so shots from different days compare fairly. Estimated spin is saved under `x-golfcoach.physics`, never in OpenShot's measured `BallData`.
+
+`weather.js` gets current temperature, humidity, pressure and wind from [Open-Meteo](https://open-meteo.com/) (free, no key, CC BY 4.0). At Valley Oaks the wind is split into head/tail and cross components along the range (which faces 88.6° true); elsewhere it asks for your location once. The ball-flight model uses today's air, and each saved shot keeps its conditions under `x-golfcoach.weather`.
+
+## Course data
+
+Round review can look up a US course from [OpenGolfAPI](https://opengolfapi.org/) (free, no key; © OpenStreetMap contributors, ODbL). Its hole-by-hole pars fill in the number of fairway holes and add a score-to-par line. Valley Oaks is listed as its three 18-hole combinations (Valley Oaks, Oaks Lakes, Lakes Valley).
+
+## Swing measurements
+
+Early extension is measured against the mid-ankle point and flagged above 0.06 torso-lengths, calibrated to [arXiv 2611.11515](https://arxiv.org/abs/2611.11515), which found early extenders' hips move about 0.033 body heights toward the ball by impact versus 0.003 for other amateurs. Shoulder turn, hip turn and X-factor at the top come from MediaPipe's 3D world landmarks (the same metrics Pose2Par computes with a heavier pipeline); from one camera they are estimates, best for comparing your own swings.
+
 ## AR swing replay
 
 After a swing, "View in AR" (in the replay bar) places your 3D swing life-size on the floor through your phone's camera, using the 8th Wall XR Engine (`@8thwall/engine-binary`, loaded from jsDelivr only when you tap the button). Walk around it, slow it down, or hold it at address, top, halfway down, impact or finish; the coaching highlight carries over. Needs Safari on iPhone/iPad or Chrome on Android, with camera and motion access.
