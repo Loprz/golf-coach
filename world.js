@@ -202,15 +202,16 @@ function goTo(name,instant){cur=name;const s=ST[name];if(!s)return;
   const to={p:new THREE.Vector3(...s.p),t:new THREE.Vector3(...s.t)};
   if(['fix','swing','setup'].includes(name)){to.p.x+=bx;to.t.x+=bx;to.p.z+=bz;to.t.z+=bz}
   // portrait phones see a narrow slice horizontally, so pull back further (the phone-placement view is the widest)
-  if(innerWidth<600&&!['fix','focus','real'].includes(name))to.p.sub(to.t).multiplyScalar(name==='setup'?2.6:1.5).add(to.t);
+  if(innerWidth<600&&!['fix','focus','real'].includes(name))to.p.sub(to.t).multiplyScalar(name==='setup'?2.6:name==='round'?2.2:1.5).add(to.t);
   if(instant){camera.position.copy(to.p);controls.target.copy(to.t);controls.update();dirty=true;return}
   fly={from:{p:camera.position.clone(),t:controls.target.clone()},to,t0:performance.now(),dur:1500};controls.enabled=false;}
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 
 // keep the subject clear of the panel
 function layout(){const W=innerWidth,H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;
-  const p=$('#panel').getBoundingClientRect(),desk=W>860;
-  const dx=desk?Math.max(0,W-p.left)/2:0,dy=desk?0:Math.max(0,H-p.top)/2;
+  const p=$('#panel').getBoundingClientRect(),desk=W>860,hb=desk?0:$('.brand').getBoundingClientRect().bottom;
+  // phones: centre the scene in the strip between the header and the bottom sheet
+  const dx=desk?Math.max(0,W-p.left)/2:0,dy=desk?0:Math.max(0,H-Math.min(H,p.top)-hb)/2;
   camera.setViewOffset(W,H,dx,dy,W,H);camera.updateProjectionMatrix();dirty=true}
 addEventListener('resize',layout);new ResizeObserver(layout).observe($('#panel'));
 $('#panel').addEventListener('transitionend',layout);

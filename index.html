@@ -14,11 +14,11 @@
 <header class="hud">
   <div class="brand"><h1>Golf Coach</h1><span>Tap a station or a sign on the range</span><select id="course" aria-label="Course"><option value="generic">Practice range</option><option value="valley-oaks">Valley Oaks, Visalia</option></select><select id="imagery" aria-label="Imagery" hidden><option value="esri">Nov 2025 (Esri)</option><option value="naip">Jun 2022 (NAIP)</option></select></div>
   <nav class="tabs" role="tablist">
-    <button role="tab" data-t="fix" aria-selected="true">The range</button>
-    <button role="tab" data-t="swing" aria-selected="false">Hitting bay</button>
-    <button role="tab" data-t="plan" aria-selected="false">Practice green</button>
-    <button role="tab" data-t="round" aria-selected="false">Scoreboard</button>
-    <button role="tab" data-t="log" aria-selected="false">Clubhouse</button>
+    <button role="tab" data-t="fix" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg><span class="tl">The range</span><span class="ts">Fix a miss</span></button>
+    <button role="tab" data-t="swing" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg><span class="tl">Hitting bay</span><span class="ts">Swing</span></button>
+    <button role="tab" data-t="plan" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.5"/><path d="M6 4h11l-2.5 4L17 12H6"/></svg><span class="tl">Practice green</span><span class="ts">Practice</span></button>
+    <button role="tab" data-t="round" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.5h17M3.5 15h17M9.5 3.5v17"/></svg><span class="tl">Scoreboard</span><span class="ts">Round</span></button>
+    <button role="tab" data-t="log" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 016.5 3H19v15H6.5A1.5 1.5 0 005 19.5z"/><path d="M5 19.5A1.5 1.5 0 006.5 21H19v-3M9 7.5h6"/></svg><span class="tl">Clubhouse</span><span class="ts">Log</span></button>
   </nav>
 </header>
 <div id="ar" hidden>
@@ -60,27 +60,28 @@
         <label>Camera angle<select id="s-view"><option value="face">Face-on</option><option value="dtl">Down-the-line</option></select></label>
         <label>You swing<select id="s-hand"><option value="right">Right-handed</option><option value="left">Left-handed</option></select></label>
         <label>Your bay<select id="s-bay"></select></label>
-        <label>Phone<select id="s-hold"><option value="stand">Propped up or on a stand</option><option value="hand">Someone holding it</option></select></label>
+        <label>Phone<select id="s-hold"><option value="stand">On a stand</option><option value="hand">Hand-held</option></select></label>
         <label>Camera<select id="s-cam"><option value="environment">Back camera</option><option value="user">Front camera</option></select></label>
       </div>
       <p class="note" id="s-bayhint">Bay 1 is the north end (left as you face the range). Check the numbering at the real range.</p>
       <p class="note" id="s-guide"></p>
-      <div class="row" style="margin-top:4px"><button class="btn alt" id="s-guidebtn" onclick="document.dispatchEvent(new Event('camguide'))">Show me where to put the phone</button></div>
-      <div class="stage"><video id="s-video" playsinline muted></video><canvas id="s-overlay"></canvas><span class="tag" id="s-status">Start the camera, or upload a clip (slow-motion works best).</span></div>
-      <div class="row"><button class="btn" id="s-start">Start camera</button><label class="btn alt filebtn">Upload a clip<input type="file" id="s-file" accept="video/*"></label><label class="check"><input type="checkbox" id="s-voice"> Talk me through it</label></div>
-      <p class="note">With "Talk me through it" on, the phone tells you out loud when to step left, right, back or closer, beeps when it can see all of you, and reads the fix after each swing. Works with AirPods. Pose tracking runs on your device. Video never leaves your phone unless you ask Claude, which sends only the four key frames.</p>
+      <div class="row" style="margin-top:4px"><button class="btn ghost" id="s-guidebtn" onclick="document.dispatchEvent(new Event('camguide'))">Show me where to put the phone</button></div>
+      <div class="stage"><video id="s-video" playsinline muted></video><canvas id="s-overlay"></canvas><span class="tag" id="s-status">Starting…</span></div>
+      <div class="actions"><button class="btn" id="s-start">Start camera</button><label class="btn alt filebtn">Upload a clip<input type="file" id="s-file" accept="video/*"></label></div>
+      <label class="switch"><input type="checkbox" id="s-voice"><span><b>Talk me through it</b>Spoken tips to get in frame, and the fix after each swing. Works with AirPods.</span></label>
+      <p class="note">Pose tracking runs on your phone. Video stays on it unless you ask Claude, which gets only the four key frames.</p>
     </div>
     <div class="card" id="s-card">
       <div id="s-results" hidden>
-        <div id="s-keys" class="keys"></div>
         <div id="s-report"></div>
+        <div id="s-keys" class="keys"></div>
         <div class="ai">
           <div class="row"><button class="btn" id="s-ai">Ask Claude about this swing</button><select id="s-model" aria-label="Claude model" style="width:auto"><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select></div>
           <p id="s-ai-out" class="aiout"></p>
         </div>
       </div>
       <div id="s-empty"><h2>How it works</h2><ol><li>Pick the camera angle and set the phone up as described.</li><li>Start the camera and step into frame. The skeleton turns green when it can see all of you.</li><li>Swing. It catches each full swing automatically and pulls out address, top, impact and finish.</li><li>You get one priority fix, drills, and which angle to film next.</li></ol></div>
-      <details class="tt" id="tt" open><summary>Add your Toptracer shot</summary>
+      <details class="tt" id="tt"><summary>Add your Toptracer shot</summary>
         <p class="note">Snap the bay screen or the Toptracer app after a swing. Claude reads the numbers (needs your API key below), or type them in. The real ball flight then plays from your bay, matched to your last swing.</p>
         <div class="wx"><span id="wx-text" class="note">Conditions not loaded.</span><button class="btn alt" id="wx-get">Get conditions</button></div>
         <div class="row"><label class="btn alt filebtn">Upload screenshot<input type="file" id="tt-file" accept="image/*"></label><span class="note" id="tt-msg"></span></div>

@@ -64,7 +64,7 @@ async function startCam(){
     loop();
   }catch(e){status(e.name==='NotAllowedError'?'Camera permission was denied. Allow camera access for this site and try again.':'Could not start the camera: '+e.message)}
 }
-function stopCam(){running=false;document.body.classList.remove('cam-on');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('#s-start').textContent='Start camera'}
+function stopCam(){running=false;document.body.classList.remove('cam-on');$('.stage').classList.remove('on');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('#s-start').textContent='Start camera'}
 $('#s-start').onclick=()=>{unlockAudio();if(!running&&voiceOn())say('Camera starting. I will tell you when I can see all of you.',{now:true})};
 $('#s-start').addEventListener('click',()=>running?(stopCam(),status('Camera stopped.')):startCam());
 document.addEventListener('tab',e=>{if(e.detail!=='swing'&&running){stopCam();status('Camera stopped.')}});
@@ -139,7 +139,7 @@ function detect(lm,ts,k){
 }
 
 // ----- uploaded clip -----
-$('#s-file').addEventListener('change',async e=>{
+$('#s-file').addEventListener('change',async e=>{$('.stage').classList.add('on');
   const file=e.target.files[0];if(!file)return;
   stopCam();
   try{await loadModel()}catch(err){status('Could not load the pose model: '+err.message);return}
@@ -163,6 +163,7 @@ $('#s-file').addEventListener('change',async e=>{
 
 // ----- results -----
 const KEYS=[['address','Address'],['top','Top'],['impact','Impact'],['finish','Finish']];
+document.addEventListener('gc:test-finish',e=>finish(e.detail.frames,e.detail.k,'upload'));
 function finish(frames,k,src){
   const o=opt(),res=analyze(frames,{...o,k});
   if(!res.ok){status(res.reason);return}
@@ -172,6 +173,7 @@ function finish(frames,k,src){
   drawKeys(frames,res,k,o);report(res,o);
   if($('#s-voice').checked)setTimeout(()=>speak(res),700);
   $('#s-results').hidden=false;
+  if(src!=='live'){$('#panel').classList.remove('min');setTimeout(()=>{try{$('#s-results').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}},150)}
   document.dispatchEvent(new CustomEvent('swing3d',{detail:{frames,ph:res.ph,hand:o.hand,faults:res.faults}}));
 }
 function drawKeys(frames,res,k,o){

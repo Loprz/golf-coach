@@ -85,8 +85,10 @@ function chips(){
 function show(id){cur=id;store.set('miss',id);const x=M.find(m=>m.id===id)||M[0];chips();pic(x);rx(x)}
 document.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)show(c.dataset.id)});
 
-function tab(t){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==t);document.dispatchEvent(new CustomEvent('tab',{detail:t}));try{if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)}catch(e){}}
+function tab(t){const pn=document.getElementById('panel');if(pn)pn.scrollTop=0;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==t);document.dispatchEvent(new CustomEvent('tab',{detail:t}));try{if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)}catch(e){}}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+// the #hash in the URL makes the browser scroll the panel to that section on load; undo it
+addEventListener('load',()=>{const pn=document.getElementById('panel');if(pn)setTimeout(()=>pn.scrollTop=0,0)});
 
 const opts=M.map(x=>`<option value="${x.id}">${esc(x.n)}</option>`).join('');
 $('#p-focus').innerHTML=opts;$('#l-focus').innerHTML=opts+'<option value="general">General practice</option>';
