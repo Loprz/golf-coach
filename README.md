@@ -2,11 +2,16 @@
 
 A pocket golf coach set on a 3D driving range (three.js) that runs in the browser: https://loprz.github.io/golf-coach/
 
-The app is a 3D driving range. Each part of the coach is a station you fly to: the range (fix my miss, with your miss shape flown in 3D), the hitting bay (swing check with a rotatable 3D replay of your swing), the practice green, the scoreboard and the clubhouse.
+Five tabs in a floating bar: **Fix** (pick your miss for likely causes, one fix and drills), **Swing** (camera swing check), **Shots** (Toptracer shots with physics-based ball flight and conditions), **Round** (round review with course pars) and **Practice** (session plans and your session log).
 
-- **Fix my miss**: pick your miss for likely causes, one fix and drills.
+Two views, switched with **Cards / 3D** at the top:
+
+- **Cards** (default): each tab is a scrolling page of cards, and the live 3D scene for that tab (the range, your bay and swing replay, the ball flight, the scoreboard, the practice green) sits in the card at the top. Drag it to look around.
+- **3D**: the range fills the screen, as a place you move around, with the same content in a sheet floating over it.
+
+One WebGL canvas serves both: `app.js` moves it into the active tab's top card in Cards mode and behind everything in 3D mode, and `world.js` sizes the camera to whichever box it is in.
+
 - **Swing check**: live camera or uploaded clip. MediaPipe pose tracking runs on-device, detects each swing, pulls address / top / impact / finish, draws the skeleton, spine line and hand path, flags faults, and tells you which camera angle to film next. Optional Claude coaching with your own Anthropic API key (stored only in your browser).
-- **Practice plan**, **Round review** and **Session log**.
 
 Static site, no build step. Files: `index.html`, `styles.css`, `app.js` (coaching tabs), `swing.js` (camera + pose), `analysis.js` (swing phase detection and metrics), `world.js` (three.js scene, camera flights, ball flights, 3D swing replay).
 
@@ -22,7 +27,7 @@ Pick a course from the menu at the top:
 
 ## Toptracer shots
 
-In the hitting bay, "Add your Toptracer shot" takes a screenshot of the bay screen or the Toptracer Range app (read by Claude with your own API key) or typed numbers. The shot plays as the real ball flight from your bay and is compared with the faults the camera saw on your last swing. Shots are stored in the browser in the GSPro OpenConnect shape (which OpenGolfAPI accepts as OpenShot), with `x-toptracer` and `x-golfcoach` extension fields, and can be copied as JSON.
+On the Shots tab, "Add a Toptracer shot" takes a screenshot of the bay screen or the Toptracer Range app (read by Claude with your own API key) or typed numbers. The shot plays as the real ball flight from your bay and is compared with the faults the camera saw on your last swing. Shots are stored in the browser in the GSPro OpenConnect shape (which OpenGolfAPI accepts as OpenShot), with `x-toptracer` and `x-golfcoach` extension fields, and can be copied as JSON.
 
 ### Ball-flight physics and conditions
 

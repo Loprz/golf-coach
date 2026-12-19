@@ -4,23 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Golf Coach</title>
-<meta name="theme-color" content="#145234">
+<meta name="theme-color" content="#EEF3EA">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="mode-cards">
 <canvas id="world" aria-label="3D driving range. Use the buttons to move between stations."></canvas>
 <header class="hud">
-  <div class="brand"><h1>Golf Coach</h1><span>Tap a station or a sign on the range</span><select id="course" aria-label="Course"><option value="generic">Practice range</option><option value="valley-oaks">Valley Oaks, Visalia</option></select><select id="imagery" aria-label="Imagery" hidden><option value="esri">Nov 2025 (Esri)</option><option value="naip">Jun 2022 (NAIP)</option></select></div>
-  <nav class="tabs" role="tablist">
-    <button role="tab" data-t="fix" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg><span class="tl">The range</span><span class="ts">Fix a miss</span></button>
-    <button role="tab" data-t="swing" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg><span class="tl">Hitting bay</span><span class="ts">Swing</span></button>
-    <button role="tab" data-t="plan" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.5"/><path d="M6 4h11l-2.5 4L17 12H6"/></svg><span class="tl">Practice green</span><span class="ts">Practice</span></button>
-    <button role="tab" data-t="round" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.5h17M3.5 15h17M9.5 3.5v17"/></svg><span class="tl">Scoreboard</span><span class="ts">Round</span></button>
-    <button role="tab" data-t="log" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 016.5 3H19v15H6.5A1.5 1.5 0 005 19.5z"/><path d="M5 19.5A1.5 1.5 0 006.5 21H19v-3M9 7.5h6"/></svg><span class="tl">Clubhouse</span><span class="ts">Log</span></button>
-  </nav>
+  <div class="brand">
+    <div class="ttl"><div class="sub"><select id="course" aria-label="Course"><option value="generic">Practice range</option><option value="valley-oaks">Valley Oaks</option></select><select id="imagery" aria-label="Aerial imagery" hidden><option value="esri">2025 aerial</option><option value="naip">2022 aerial</option></select></div><h1 id="scr-title">What's your miss?</h1></div>
+    <div class="mode" role="group" aria-label="View"><button data-mode="cards" aria-pressed="true">Cards</button><button data-mode="range" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>3D</button></div>
+  </div>
 </header>
+<nav class="tabs" id="tabbar" role="tablist" aria-label="Sections">
+  <button role="tab" data-t="fix" aria-selected="true"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg></i><span>Fix</span></button>
+  <button role="tab" data-t="swing" aria-selected="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg></i><span>Swing</span></button>
+  <button role="tab" data-t="shots" aria-selected="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19C7 7 15 5 21 9"/><circle cx="21" cy="9" r="1.6"/></svg></i><span>Shots</span></button>
+  <button role="tab" data-t="round" aria-selected="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.5h17M9.5 3.5v17"/></svg></i><span>Round</span></button>
+  <button role="tab" data-t="plan" aria-selected="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.5"/><path d="M6 4h11l-2.5 4L17 12H6"/></svg></i><span>Practice</span></button>
+</nav>
 <div id="ar" hidden>
   <canvas id="ar-canvas"></canvas>
   <div class="ar-top"><p id="ar-msg"></p><button class="btn" id="ar-close">Close AR</button></div>
@@ -42,8 +45,10 @@
 <main id="panel">
 <button class="grab" id="grab" aria-label="Collapse or expand the panel"><span></span></button>
 <section id="fix">
+  <div class="hero3d"><div class="hcap"><span class="kick">Working on</span><b id="h-fix">Pick a miss below</b><span id="h-from"></span></div><button class="btn cta hgo" data-go="swing">Check my swing <i aria-hidden="true">→</i></button><span class="hint">Drag to look around</span></div>
   <div class="grid">
-    <div>
+    <div class="card">
+      <h2>Pick a miss</h2>
       <div class="lab">Full swing</div><div class="chips" id="c-full"></div>
       <div class="lab">Contact</div><div class="chips" id="c-contact"></div>
       <div class="lab">Short game and putting</div><div class="chips" id="c-short"></div>
@@ -54,8 +59,10 @@
 
 
 <section id="swing" hidden>
+  <div class="hero3d"><span class="hint">Drag to look around</span></div>
   <div class="grid">
-    <div>
+    <div class="card">
+      <h2>Set up</h2>
       <div class="form">
         <label>Camera angle<select id="s-view"><option value="face">Face-on</option><option value="dtl">Down-the-line</option></select></label>
         <label>You swing<select id="s-hand"><option value="right">Right-handed</option><option value="left">Left-handed</option></select></label>
@@ -81,9 +88,20 @@
         </div>
       </div>
       <div id="s-empty"><h2>How it works</h2><ol><li>Pick the camera angle and set the phone up as described.</li><li>Start the camera and step into frame. The skeleton turns green when it can see all of you.</li><li>Swing. It catches each full swing automatically and pulls out address, top, impact and finish.</li><li>You get one priority fix, drills, and which angle to film next.</li></ol></div>
-      <details class="tt" id="tt"><summary>Add your Toptracer shot</summary>
-        <p class="note">Snap the bay screen or the Toptracer app after a swing. Claude reads the numbers (needs your API key below), or type them in. The real ball flight then plays from your bay, matched to your last swing.</p>
-        <div class="wx"><span id="wx-text" class="note">Conditions not loaded.</span><button class="btn alt" id="wx-get">Get conditions</button></div>
+      <details class="keybox"><summary>Claude coaching setup (optional)</summary>
+        <label style="margin-top:10px">Anthropic API key<input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+        <p class="note">Stored only in this browser and sent only to api.anthropic.com. Use a key with a low spend limit. <button class="linkbtn" id="s-forget">Remove key</button></p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="shots" hidden>
+  <div class="hero3d"><span class="hpill" id="h-shot" hidden></span><span class="hint">Drag to look around</span></div>
+  <div class="card wxcard"><div class="wx"><span id="wx-text" class="note">Conditions not loaded.</span><button class="btn alt" id="wx-get">Get conditions</button></div></div>
+  <div class="grid">
+    <div class="card" id="tt"><h2>Add a Toptracer shot</h2>
+        <p class="note">Snap the bay screen or the Toptracer app after a swing. Claude reads the numbers (needs your API key, set under Swing), or type them in. The real ball flight then plays from your bay, matched to your last swing.</p>
         <div class="row"><label class="btn alt filebtn">Upload screenshot<input type="file" id="tt-file" accept="image/*"></label><span class="note" id="tt-msg"></span></div>
         <div class="form" style="margin-top:12px">
           <label>Club<select id="tt-club"><option>Driver</option><option>3 wood</option><option>5 wood</option><option>Hybrid</option><option>4 iron</option><option>5 iron</option><option>6 iron</option><option selected>7 iron</option><option>8 iron</option><option>9 iron</option><option>PW</option><option>GW</option><option>SW</option><option>LW</option></select></label>
@@ -97,18 +115,16 @@
         </div>
         <div class="row"><button class="btn" id="tt-save">Save and show the flight</button></div>
         <div id="tt-out"></div>
+      </div>
+    <div class="card"><h2>Saved shots</h2>
         <div class="row"><span class="note" id="tt-count"></span><button class="btn alt" id="tt-copy">Copy shots as OpenShot JSON</button></div>
         <p class="note">Ball flight from <a href="https://github.com/OpenLaunchLabs/open-golf-coach" target="_blank" rel="noopener">OpenGolfCoach</a> (Apache 2.0). Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</p>
-      </details>
-      <details class="keybox"><summary>Claude coaching setup (optional)</summary>
-        <label style="margin-top:10px">Anthropic API key<input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
-        <p class="note">Stored only in this browser and sent only to api.anthropic.com. Use a key with a low spend limit. <button class="linkbtn" id="s-forget">Remove key</button></p>
-      </details>
     </div>
   </div>
 </section>
 
 <section id="plan" hidden>
+  <div class="hero3d"><span class="hint">Drag to look around</span></div>
   <div class="grid">
     <div class="card">
       <h2>Build a session</h2>
@@ -121,10 +137,22 @@
       <p class="note">Plans follow a simple pattern: warm up, work one fix with blocked reps, test it with random practice, then finish on short game.</p>
     </div>
     <div class="card"><h2 id="p-title">Today's plan</h2><div id="p-out"></div></div>
+    <div class="card">
+      <h2>Log a session</h2>
+      <div class="form" style="margin-top:14px">
+        <label>Date<input id="l-date" type="date"></label>
+        <label>Focus<select id="l-focus"></select></label>
+        <label>How did it go?<select id="l-rate"><option value="3">Clicking</option><option value="2" selected>Some progress</option><option value="1">Struggled</option></select></label>
+      </div>
+      <label style="margin-top:12px">Notes and feels that worked<textarea id="l-notes" placeholder="e.g. Towel drill fixed the fat strikes after 15 balls"></textarea></label>
+      <div class="row"><button class="btn" id="l-add">Save session</button><span class="note" id="l-msg"></span></div>
+    </div>
+    <div class="card" id="log"><h2 style="margin-bottom:12px">Recent sessions</h2><div class="log" id="l-list"></div></div>
   </div>
 </section>
 
 <section id="round" hidden>
+  <div class="hero3d"><span class="hint">Drag to look around</span></div>
   <div class="grid">
     <div class="card">
       <h2>Enter your last round</h2>
@@ -148,21 +176,6 @@
   </div>
 </section>
 
-<section id="log" hidden>
-  <div class="grid">
-    <div class="card">
-      <h2>Log a session</h2>
-      <div class="form" style="margin-top:14px">
-        <label>Date<input id="l-date" type="date"></label>
-        <label>Focus<select id="l-focus"></select></label>
-        <label>How did it go?<select id="l-rate"><option value="3">Clicking</option><option value="2" selected>Some progress</option><option value="1">Struggled</option></select></label>
-      </div>
-      <label style="margin-top:12px">Notes and feels that worked<textarea id="l-notes" placeholder="e.g. Towel drill fixed the fat strikes after 15 balls"></textarea></label>
-      <div class="row"><button class="btn" id="l-add">Save session</button><span class="note" id="l-msg"></span></div>
-    </div>
-    <div><h2 style="margin-bottom:12px">Recent sessions</h2><div class="log" id="l-list"></div></div>
-  </div>
-</section>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script src="app.js" defer></script>

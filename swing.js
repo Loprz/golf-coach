@@ -208,8 +208,11 @@ function report(res,o){
    `<div class="fix"><b>Next camera angle: ${res.next.view==='dtl'?'down-the-line':'face-on'}</b>${esc(res.next.why)}</div>`+
    `<div class="row">${main?`<button class="btn" id="s-show3d">Show me on my swing</button>`:''}${drill?`<button class="btn alt" id="s-drills">Drills for this</button>`:''}<button class="btn alt" id="s-switch">Switch to ${res.next.view==='dtl'?'down-the-line':'face-on'}</button><button class="btn alt" id="s-log">Log this swing</button></div>`+
    `<details style="margin-top:14px"><summary>Measurements</summary><table class="m">${Object.entries(res.m).map(([k,v])=>`<tr><td>${esc(NICE[k]||k)}</td><td>${esc(v)}</td></tr>`).join('')}</table><p class="note">Distances are in torso-lengths (shoulders to hips). Turn angles come from the 3D pose estimate. All from one camera, so treat them as estimates.</p></details>`;
-  if(main)$('#s-show3d').onclick=()=>document.dispatchEvent(new CustomEvent('coachfocus',{detail:main.id}));
-  $('#s-report').querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>document.dispatchEvent(new CustomEvent('coachfocus',{detail:b.dataset.focus})));
+  // in Cards mode the 3D view is the card at the top of the tab, so bring it on screen
+  const show3d=id=>{document.dispatchEvent(new CustomEvent('coachfocus',{detail:id}));
+    if(document.body.classList.contains('mode-cards')){const h=$('#swing .hero3d');if(h)h.scrollIntoView({block:'start',behavior:'smooth'})}};
+  if(main)$('#s-show3d').onclick=()=>show3d(main.id);
+  $('#s-report').querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>show3d(b.dataset.focus));
   if(drill)$('#s-drills').onclick=()=>{GC.show(drill.id);GC.tab('fix')};
   $('#s-switch').onclick=()=>{$('#s-view').value=res.next.view;store.set('s-view',res.next.view);guide();status(`Switched to ${res.next.view==='dtl'?'down-the-line':'face-on'}. Move the phone, then swing.`)};
   $('#s-log').onclick=()=>{GC.addLog(main?main.miss:'general',`Swing check (${o.view==='face'?'face-on':'down-the-line'}): ${main?main.title:'no big faults'}.`);$('#s-log').textContent='Logged'};
@@ -266,9 +269,9 @@ async function loadWx(useGeo){
   }catch(err){t.textContent='Could not get conditions: '+(err.message||'location not available');$('#wx-get').textContent='Try again'}
 }
 $('#wx-get').onclick=()=>loadWx(true);
-document.addEventListener('tab',e=>{if(e.detail==='swing'&&!wx)loadWx(false)});
+document.addEventListener('tab',e=>{if(e.detail==='shots'&&!wx)loadWx(false)});
 $('#course')&&$('#course').addEventListener('change',()=>{wx=null;setTimeout(()=>loadWx(false),50)});
-if(!$('#swing').hidden)loadWx(false);
+if(!$('#shots').hidden)loadWx(false);
 
 // ----- Toptracer shot: screenshot -> numbers -> OpenShot record -> 3D flight -----
 const TT=['carry','total','speed','launch','height','offline','curve'];
@@ -331,5 +334,7 @@ $('#tt-save').onclick=async()=>{
   $('#tt-out').innerHTML=`<div class="fix"><b>${esc(d.club)} · ${esc(d.carry)} yd</b>${esc(verdict(d,recent&&recent.res,o.hand))}${physLine?`<span class="note" style="display:block;margin-top:6px">${esc(physLine)}</span>`:''}</div>`+(recent?'':'<p class="note">No swing from the last 5 minutes to match it with. Record the swing first, then add its shot.</p>');
   $('#tt-msg').textContent='';
   document.dispatchEvent(new CustomEvent('realshot',{detail:d}));
+  const hs=$('#h-shot');if(hs){hs.textContent=`${f&&f.name?f.name+' · ':''}${d.carry} yd`;hs.hidden=false}
+  if(document.body.classList.contains('mode-cards'))$('#panel').scrollTo({top:0,behavior:'smooth'});
 };
 $('#tt-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(shots,null,2));$('#tt-copy').textContent='Copied'}catch(e){$('#tt-copy').textContent='Copy failed'}setTimeout(()=>$('#tt-copy').textContent='Copy shots as OpenShot JSON',1500)};

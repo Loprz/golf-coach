@@ -82,10 +82,30 @@ function rx(x){
 function chips(){
   ['full','contact','short'].forEach(g=>{$('#c-'+g).innerHTML=M.filter(x=>x.g===g).map(x=>`<button class="chip" data-id="${x.id}" aria-pressed="${x.id===cur}">${esc(x.n)}</button>`).join('')});
 }
-function show(id){cur=id;store.set('miss',id);const x=M.find(m=>m.id===id)||M[0];chips();pic(x);rx(x)}
+function show(id){cur=id;store.set('miss',id);const x=M.find(m=>m.id===id)||M[0];chips();pic(x);rx(x);$('#h-fix').textContent=x.fix;$('#h-from').textContent='From your '+x.n.toLowerCase()}
 document.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)show(c.dataset.id)});
 
-function tab(t){const pn=document.getElementById('panel');if(pn)pn.scrollTop=0;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==t);document.dispatchEvent(new CustomEvent('tab',{detail:t}));try{if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)}catch(e){}}
+const TABS=['fix','swing','shots','round','plan'];
+const TITLES={fix:"What's your miss?",swing:'Swing check',shots:'Shots',round:'Your round',plan:'Practice'};
+let mode=store.get('mode','cards'),curTab='fix';
+// Cards mode puts the one 3D canvas in the active screen's top card; 3D mode puts it behind everything.
+function place(){
+  const cv=document.getElementById('world'),cr=document.getElementById('credit'),rb=document.getElementById('replaybar'),cc=document.getElementById('coachcap');
+  if(mode==='cards'){const h=document.querySelector('#'+curTab+' .hero3d');if(h&&cv.parentElement!==h)h.prepend(cv);if(h&&cr)h.after(cr);
+    const sw=document.querySelector('#swing .hero3d');if(sw){sw.after(cc);cc.after(rb)}}
+  else{if(cv.parentElement!==document.body)document.body.prepend(cv);if(cr)document.body.append(cr);document.body.append(rb,cc)}
+  dispatchEvent(new Event('resize'))}
+function setMode(m){mode=m==='range'?'range':'cards';store.set('mode',mode);document.body.classList.toggle('mode-cards',mode==='cards');document.body.classList.toggle('mode-range',mode==='range');
+  document.querySelectorAll('.mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+  const pn=document.getElementById('panel');if(pn)pn.classList.remove('min');place()}
+function tab(t){if(t==='log'){tab('plan');setTimeout(()=>{const l=document.getElementById('log');if(l)l.scrollIntoView({block:'start'})},60);return}
+  if(!TABS.includes(t))t='fix';curTab=t;const pn=document.getElementById('panel');if(pn){pn.scrollTop=0;pn.classList.remove('min')}
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==t);
+  const ti=document.getElementById('scr-title');if(ti)ti.textContent=TITLES[t];place();
+  document.dispatchEvent(new CustomEvent('tab',{detail:t}));try{if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)}catch(e){}}
+document.querySelectorAll('.mode button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)tab(g.dataset.go)});
+setMode(mode);
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 // the #hash in the URL makes the browser scroll the panel to that section on load; undo it
 addEventListener('load',()=>{const pn=document.getElementById('panel');if(pn)setTimeout(()=>pn.scrollTop=0,0)});
@@ -180,6 +200,6 @@ $('#l-add').onclick=()=>{log.unshift({d:$('#l-date').value,f:$('#l-focus').value
 
 window.GC={M,show,tab,store,esc,round,addLog:(f,n)=>{log.unshift({d:new Date().toISOString().slice(0,10),f,r:2,n});store.set('log',log);drawLog()}};
 show(cur);$('#p-focus').value=cur;buildPlan();round();drawLog();
-const h=location.hash.slice(1);if(['fix','swing','plan','round','log'].includes(h))tab(h);
-addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['fix','swing','plan','round','log'].includes(t))tab(t)});
+const h=location.hash.slice(1);tab([...TABS,'log'].includes(h)?h:'fix');
+addEventListener('hashchange',()=>{const t=location.hash.slice(1);if([...TABS,'log'].includes(t))tab(t)});
 }
