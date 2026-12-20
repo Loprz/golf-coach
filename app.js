@@ -75,7 +75,7 @@ function pic(x){document.dispatchEvent(new CustomEvent('miss',{detail:x}))}
 function rx(x){
   $('#rx').innerHTML=`<h2>${esc(x.n)}</h2><div class="lab">Most likely causes</div><ul>${x.c.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
   <div class="fix"><b>Your one fix: ${esc(x.fix)}</b>${esc(x.cue)}</div>
-  <div class="lab">Drills</div>${x.d.map(d=>`<div class="drill"><h3>${esc(d.n)} <span class="reps">· ${esc(d.r)}</span></h3><div>${esc(d.h)}</div><div class="note">Works at: ${d.w.map(w=>where[w]).join(', ')}</div></div>`).join('')}
+  <div class="lab">Drills</div>${x.d.map(d=>`<div class="drill"><h3>${esc(d.n)} <span class="reps">· ${esc(d.r)}</span></h3><div>${esc(d.h)}</div><div class="note">Works at: ${d.w.map(w=>where[w]).join(', ')}</div><button class="btn alt showme" data-demo="${esc(d.n)}" data-where="${d.w[0]}"><span aria-hidden="true">▶</span> Show me</button></div>`).join('')}
   <div class="row"><button class="btn" id="toplan">Build a practice plan for this</button></div>`;
   $('#toplan').onclick=()=>{$('#p-focus').value=x.id;if(x.g==='short')$('#p-where').value='short';buildPlan();tab('plan')};
 }
@@ -126,7 +126,7 @@ function buildPlan(){
   $('#p-title').textContent=`${T} minutes on ${x.n.toLowerCase()} at the ${where[w]}`;
   $('#p-out').innerHTML=(fallback?`<p class="note">None of this miss's drills are built for the ${where[w]}; these need a range or short game area.</p>`:'')+
   `<div class="fix"><b>${esc(x.fix)}</b>${esc(x.cue)}</div>`+
-  blocks.map((b,i)=>`<label class="block"><span class="t">${b.t}′</span><h3>${esc(b.n)}</h3><span style="display:flex;gap:10px;align-items:start;color:var(--ink);font-weight:400;font-size:16px"><input type="checkbox" data-b="${i}"> ${esc(b.h)}</span></label>`).join('');
+  blocks.map((b,i)=>`<div class="block"><span class="t">${b.t}′</span><h3>${esc(b.n)}</h3><label class="bdo"><input type="checkbox" data-b="${i}"><span>${esc(b.h)}</span></label><button class="btn alt showme" data-demo="${esc(b.n)}" data-where="${w}"><span aria-hidden="true">▶</span> Show me</button></div>`).join('');
 }
 $('#p-out').addEventListener('change',e=>{if(e.target.type==='checkbox')e.target.closest('.block').classList.toggle('done',e.target.checked)});
 $('#p-go').onclick=buildPlan;
