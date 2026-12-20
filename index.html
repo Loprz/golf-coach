@@ -21,6 +21,7 @@
   <button role="tab" data-t="fix" aria-selected="true"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg></i><span>Fix</span></button>
   <button role="tab" data-t="swing" aria-selected="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg></i><span>Swing</span></button>
   <button role="tab" data-t="shots" aria-selected="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19C7 7 15 5 21 9"/><circle cx="21" cy="9" r="1.6"/></svg></i><span>Shots</span></button>
+  <button role="tab" data-t="play" aria-selected="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0113 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><span>Play</span></button>
   <button role="tab" data-t="round" aria-selected="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.5h17M9.5 3.5v17"/></svg></i><span>Round</span></button>
   <button role="tab" data-t="plan" aria-selected="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.5"/><path d="M6 4h11l-2.5 4L17 12H6"/></svg></i><span>Practice</span></button>
 </nav>
@@ -151,6 +152,44 @@
   </div>
 </section>
 
+<section id="play" hidden>
+  <div class="grid">
+    <div class="card holecard">
+      <div class="holebar">
+        <button class="hnav" id="pl-prev" aria-label="Previous hole">‹</button>
+        <div class="hname"><h2 id="pl-hole">Hole 1</h2><span id="pl-meta"></span></div>
+        <button class="hnav" id="pl-next" aria-label="Next hole">›</button>
+      </div>
+      <div class="yds" aria-live="polite">
+        <div><span>Front</span><b id="pl-f">—</b></div><div class="mid"><span>Middle</span><b id="pl-m">—</b></div><div><span>Back</span><b id="pl-b">—</b></div>
+      </div>
+      <div id="pl-map" class="holemap"></div>
+      <p class="note" id="pl-status"></p>
+      <p class="note" id="pl-greennote"></p>
+      <div class="row">
+        <button class="btn" id="pl-gps" aria-pressed="false">Use my location</button>
+        <button class="btn alt" id="pl-here" hidden>Pretend I'm here</button>
+        <button class="btn alt" id="pl-reset" hidden>Back to tee</button>
+      </div>
+    </div>
+    <div class="card caddie">
+      <div class="cadhead"><h2>Caddie</h2><button class="btn alt" id="pl-say"><span aria-hidden="true">🔊</span> Say it</button></div>
+      <div class="seg" id="pl-flag" role="group" aria-label="Where is the flag?"><span>Flag</span><button data-f="front">Front</button><button data-f="middle">Middle</button><button data-f="back">Back</button></div>
+      <div id="pl-cad" aria-live="polite"><p class="note">Working it out…</p></div>
+    </div>
+    <div class="card"><h2>On your line</h2><div id="pl-haz"></div></div>
+    <div class="card">
+      <h2>Your carries</h2>
+      <p class="note">The caddie uses the carries you type here first, then the average of your saved Toptracer shots, then typical numbers. Type 0 for a club you don't carry.</p>
+      <div id="pl-bag" class="bag"></div>
+      <div class="row"><button class="linkbtn" id="pl-bagreset">Clear my numbers</button></div>
+    </div>
+    <div class="card">
+      <label>Which nines?<select id="pl-combo"></select></label>
+      <p class="note">Valley Oaks only for now. Hole maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). Imagery: Esri, Maxar, Earthstar Geographics. Weather and elevation: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Plays-like numbers and aim are estimates; check the course's own markers.</p>
+    </div>
+  </div>
+</section>
 <section id="round" hidden>
   <div class="hero3d"><span class="hint">Drag to look around</span></div>
   <div class="grid">
@@ -183,6 +222,7 @@
 <script type="module" src="swing.js"></script>
 <script type="module" src="world.js"></script>
 <script type="module" src="ar.js"></script>
+<script type="module" src="play.js"></script>
 <script>document.getElementById('grab').onclick=()=>document.getElementById('panel').classList.toggle('min')</script>
 </body>
 </html>

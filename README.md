@@ -2,7 +2,7 @@
 
 A pocket golf coach set on a 3D driving range (three.js) that runs in the browser: https://loprz.github.io/golf-coach/
 
-Five tabs in a floating bar: **Fix** (pick your miss for likely causes, one fix and drills), **Swing** (camera swing check), **Shots** (Toptracer shots with physics-based ball flight and conditions), **Round** (round review with course pars) and **Practice** (session plans and your session log).
+Six tabs in a floating bar: **Fix** (pick your miss for likely causes, one fix and drills), **Swing** (camera swing check), **Shots** (Toptracer shots with physics-based ball flight and conditions), **Play** (on-course GPS yardages and a caddie at Valley Oaks), **Round** (round review with course pars) and **Practice** (session plans and your session log).
 
 Two views, switched with **Cards / 3D** at the top:
 
@@ -36,6 +36,14 @@ When a shot has ball speed and launch angle, the flight comes from [OpenGolfCoac
 `weather.js` gets current temperature, humidity, pressure and wind from [Open-Meteo](https://open-meteo.com/) (free, no key, CC BY 4.0). At Valley Oaks the wind is split into head/tail and cross components along the range (which faces 88.6° true); elsewhere it asks for your location once. The ball-flight model uses today's air, and each saved shot keeps its conditions under `x-golfcoach.weather`.
 
 ## Course data
+
+## Play (on the course)
+
+GPS yardages to the front, middle and back of each green at Valley Oaks (all 27 holes, three 18-hole combinations), carries to bunkers and water on your line, and a hole map over Esri imagery. Tap the map to measure to any spot; "Pretend I'm here" moves you there to plan from home.
+
+The caddie turns the distance into a club: it starts from your carries (typed in, or the average of your saved Toptracer shots normalised to 70 °F at sea level, or typical numbers), adjusts for wind (about 1% per mph into you, 0.5% per mph behind), air density from the ball-flight model, and rise or fall to the green, then aims off for crosswind and for the way your shots usually finish left or right. When the green is out of reach it picks the longest club whose landing zone is clear of trouble.
+
+Hole data comes from OpenStreetMap (`sites/valley-oaks-holes.json`, built with `scripts/build-holes.py` from an Overpass export). The Oaks nine has greens and bunkers mapped; Valley and Lakes have hole lines and pin positions only, so their front and back yardages are estimated and no hazards are shown yet. Elevation is from Open-Meteo's 90 m model, so small slopes don't show up.
 
 Round review can look up a US course from [OpenGolfAPI](https://opengolfapi.org/) (free, no key; © OpenStreetMap contributors, ODbL). Its hole-by-hole pars fill in the number of fairway holes and add a score-to-par line. Valley Oaks is listed as its three 18-hole combinations (Valley Oaks, Oaks Lakes, Lakes Valley).
 

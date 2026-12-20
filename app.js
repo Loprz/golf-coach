@@ -85,8 +85,8 @@ function chips(){
 function show(id){cur=id;store.set('miss',id);const x=M.find(m=>m.id===id)||M[0];chips();pic(x);rx(x);$('#h-fix').textContent=x.fix;$('#h-from').textContent='From your '+x.n.toLowerCase()}
 document.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)show(c.dataset.id)});
 
-const TABS=['fix','swing','shots','round','plan'];
-const TITLES={fix:"What's your miss?",swing:'Swing check',shots:'Shots',round:'Your round',plan:'Practice'};
+const TABS=['fix','swing','shots','play','round','plan'];
+const TITLES={fix:"What's your miss?",swing:'Swing check',shots:'Shots',play:'On the course',round:'Your round',plan:'Practice'};
 let mode=store.get('mode','cards'),curTab='fix';
 // Cards mode puts the one 3D canvas in the active screen's top card; 3D mode puts it behind everything.
 function place(){
