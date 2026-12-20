@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy policy · Golf Coach</title>
+<meta name="theme-color" content="#EEF3EA">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef3ea,#08170f);--card:light-dark(#fff,#112a1e);--ink:light-dark(#0e2a1f,#e8f0e5);--mute:light-dark(#4e5f56,#a3b8aa);--line:light-dark(#dbe6d4,#24432f)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px 20px 64px}
+.card{background:var(--card);border-radius:24px;padding:24px 22px;margin-top:16px}
+h1{font-size:34px;line-height:1.1;margin:0 0 6px;text-transform:uppercase;letter-spacing:.01em}
+h2{font-size:20px;margin:0 0 6px}
+p,li{margin:8px 0;text-wrap:pretty}
+ul{padding-left:20px}
+.mute{color:var(--mute);font-size:15px}
+a{color:inherit}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{text-align:left;vertical-align:top;padding:8px 6px;border-top:1px solid var(--line)}
+th{font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy policy</h1>
+<p class="mute">Golf Coach (website and iPhone and Android apps) · Effective 20 December 2026</p>
+
+<div class="card">
+<h2>The short version</h2>
+<ul>
+<li>There are no accounts, ads, analytics or tracking.</li>
+<li>Everything you enter (shots, rounds, practice notes, club distances, settings) is stored only on your device.</li>
+<li>Camera video is analysed on your device and is never uploaded, unless you ask Claude for coaching (see below).</li>
+<li>Your location is used only while you use the Play or Shots screens, to show distances and look up the weather. It isn't stored or shared with us.</li>
+<li>We don't sell or share personal data, and the app doesn't collect any on a server of its own.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Camera</h2>
+<p>The swing check uses your camera to track your body position. Video frames are processed on your device by Google's MediaPipe pose model and are not recorded or sent anywhere.</p>
+<p>If you add your own Anthropic API key and tap to ask Claude for coaching, a few still frames from your swing and the swing measurements are sent to Anthropic to get the answer. If you add a Toptracer screenshot, that image is sent to Anthropic to read the numbers. This only happens when you tap the button. Anthropic's handling of that data is covered by <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">Anthropic's privacy policy</a>.</p>
+</div>
+
+<div class="card">
+<h2>Location</h2>
+<p>When you turn on location on the Play screen, the app reads your position to show yardages to the green and hazards. It also sends your approximate coordinates to Open-Meteo to get the current wind, temperature and elevation, and loads map images of the hole you're on from Esri. Your location is not stored by the app and is not sent to us. You can turn it off at any time in the app or in your phone's settings.</p>
+</div>
+
+<div class="card">
+<h2>Data stored on your device</h2>
+<p>Saved shots, round stats, practice sessions, club distances, your chosen settings and (if you add one) your Anthropic API key are kept in the app's local storage on your device. They are not backed up or synced by us. Deleting the app, or clearing the website's data in your browser, removes them.</p>
+</div>
+
+<div class="card">
+<h2>Services the app contacts</h2>
+<table>
+<tr><th>Service</th><th>What for</th><th>What it receives</th></tr>
+<tr><td>Open-Meteo</td><td>Weather and elevation</td><td>Approximate coordinates</td></tr>
+<tr><td>Esri (World Imagery)</td><td>Aerial map images</td><td>Which map tiles to show (reveals the area you're viewing)</td></tr>
+<tr><td>OpenGolfAPI</td><td>Course search and pars</td><td>The course name you type</td></tr>
+<tr><td>Anthropic</td><td>Optional Claude coaching and screenshot reading</td><td>Swing frames, measurements or a screenshot, only when you ask, using your own key</td></tr>
+<tr><td>jsDelivr, Google (fonts and MediaPipe model files)</td><td>Loading app code, fonts and the pose model</td><td>Standard web requests (IP address, device type)</td></tr>
+</table>
+<p class="mute">Like any website, these services see your IP address when the app contacts them.</p>
+</div>
+
+<div class="card">
+<h2>Children</h2>
+<p>Golf Coach is not directed at children under 13 and does not knowingly collect information from them.</p>
+</div>
+
+<div class="card">
+<h2>Changes and contact</h2>
+<p>If this policy changes, the new version will be posted on this page with a new effective date. Questions: open an issue at <a href="https://github.com/Loprz/golf-coach/issues" target="_blank" rel="noopener">github.com/Loprz/golf-coach/issues</a>.</p>
+</div>
+</main>
+</body>
+</html>
