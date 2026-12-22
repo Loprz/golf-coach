@@ -1,15 +1,27 @@
 name: Native apps
 
+# Every push to main builds both apps. Once the store keys are saved as repo secrets
+# (see README → "Releasing to testers"), the same run also ships the build:
+#   Android → Google Play internal testing
+#   iPhone  → TestFlight (Team gets it at once; Friends after Apple's beta check)
+# Edits that only touch docs don't trigger a release.
+
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'scripts/build-holes.py']
   workflow_dispatch:
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   android:
     runs-on: ubuntu-latest
     env:
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,9 +55,27 @@ jobs:
         with:
           name: golf-coach-android-release-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
+      - name: Write tester notes from the commit message
+        if: ${{ env.HAS_KEY == 'true' && env.HAS_PLAY == 'true' && github.ref == 'refs/heads/main' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/whatsnew"
+          git log -1 --pretty=%s | cut -c1-480 > "$RUNNER_TEMP/whatsnew/whatsnew-en-US"
+      - name: Publish to Google Play internal testing
+        if: ${{ env.HAS_KEY == 'true' && env.HAS_PLAY == 'true' && github.ref == 'refs/heads/main' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.loprz.golfcoach
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          releaseName: ${{ github.run_number }} (1.0)
+          track: internal
+          status: completed
+          whatsNewDirectory: ${{ runner.temp }}/whatsnew
 
   ios:
     runs-on: macos-latest
+    env:
+      HAS_ASC: ${{ secrets.ASC_KEY_P8 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,8 +83,46 @@ jobs:
       - run: npm ci
       - run: npm run sync
       - name: Build for the iOS simulator (no signing; checks that it compiles)
+        if: ${{ env.HAS_ASC != 'true' }}
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App \
             -sdk iphonesimulator -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -20
+
+      # With an App Store Connect API key, Xcode signs in the cloud: no certificates in the repo.
+      - name: Write the App Store Connect key
+        if: ${{ env.HAS_ASC == 'true' }}
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc.p8"
+          python3 -c "import json,os;json.dump({'key_id':os.environ['ASC_KEY_ID'],'issuer_id':os.environ['ASC_ISSUER_ID'],'key':open(os.environ['RUNNER_TEMP']+'/asc.p8').read(),'in_house':False},open(os.environ['RUNNER_TEMP']+'/asc.json','w'))"
+      - name: Archive and export a signed build
+        if: ${{ env.HAS_ASC == 'true' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} "${AUTH[@]}" archive | tail -25
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist ios/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}" | tail -25
+          ls -l "$RUNNER_TEMP/export"
+      - name: Upload to TestFlight and send to Friends
+        if: ${{ env.HAS_ASC == 'true' && github.ref == 'refs/heads/main' }}
+        run: |
+          command -v fastlane >/dev/null || brew install fastlane
+          fastlane pilot upload \
+            --api_key_path "$RUNNER_TEMP/asc.json" \
+            --ipa "$(ls "$RUNNER_TEMP"/export/*.ipa)" \
+            --changelog "$(git log -1 --pretty=%s)" \
+            --groups "Friends" --distribute_external true --notify_external_testers true \
+            --uses_non_exempt_encryption false
+      - name: Remove the key
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/asc.p8" "$RUNNER_TEMP/asc.json"

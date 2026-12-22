@@ -84,3 +84,17 @@ Every push to `main` builds both apps in GitHub Actions (`.github/workflows/nati
 ### Android
 
 Install the APK from the latest Actions run on an Android phone (allow installs from unknown sources), or open `android/` in Android Studio to build a signed release for Google Play internal testing.
+
+## Releasing to testers
+
+Testers: iPhone via TestFlight (public link https://testflight.apple.com/join/M1NzWBK2, group "Friends"; your account is in the internal group "Team"), Android via Google Play internal testing (https://play.google.com/apps/internaltest/4699570070970204278, email list "Friends" in Play Console).
+
+Every push to `main` that changes the app runs `.github/workflows/native.yml`. When these repo secrets exist, the run also ships the build, numbered with the run number (Android versionCode and iOS build number):
+
+| Secret | What it is |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | The Play upload key (`~/golf-coach-upload.jks`). Keep a backup. |
+| `PLAY_SERVICE_ACCOUNT_JSON` | JSON key of a Google Cloud service account invited in Play Console with permission to release to testing tracks. |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | An App Store Connect API key (Admin role, so Xcode can sign in the cloud) and the contents of its `.p8` file. |
+
+Android goes straight to internal testing. iPhone builds reach the Team group as soon as Apple processes them (about 15 minutes) and the Friends group after Apple's beta check, usually quick for updates. The tester notes are the commit message's first line. Edits that only touch `.md` files don't release. Run the workflow by hand from the Actions tab to release without a code change.
